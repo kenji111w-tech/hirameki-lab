@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>キュッポのひらめきラボ</title>
 <meta name="description" content="論理パズル・数や図形のならび・天びん・川わたり・ひらめきクイズ・概算。答えが きっちり決まる 頭の体操が 800問以上と、毎日かわる 今日の1問。">
-<meta name="theme-color" content="#EEF2F7">
+<meta name="theme-color" content="#F6F4EE">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,13 +16,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/hirameki.css">
 <link rel="stylesheet" href="css/kyu-ui.css">
+<link rel="stylesheet" href="css/lab-art.css">
 </head>
 <body class="hl">
 
 <!-- タイトル -->
 <section class="screen wrap" id="scr-title">
   <div id="other-games-slot"></div>
-  <div class="hero" aria-hidden="true"><canvas id="hero-cv" width="560" height="300"></canvas></div>
+  <div class="hero" aria-hidden="true"><div class="hero-in"><canvas id="hero-cv" width="560" height="300"></canvas><img class="kyu hero-kyu" id="hero-kyu" alt=""></div></div>
   <h1 class="title-logo"><small>キュッポの</small>ひらめきラボ</h1>
   <p class="lead">じっくり考えて「あっ！」と ひらめく 頭の体操。<br>答えは どれも きっちり 1つ。</p>
   <div class="ready-actions">
@@ -33,6 +34,7 @@
     <button class="btn small" id="btn-records">記録</button>
     <button class="btn small" id="btn-howto">遊び方</button>
     <button class="btn small" id="btn-sound" aria-pressed="true">音 オン</button>
+    <button class="btn small" id="btn-bgm" aria-pressed="true">曲 オン</button>
   </div>
 </section>
 
@@ -72,6 +74,7 @@
   <div class="hud">
     <button class="iconbtn" id="btn-quit" aria-label="やめる">✕ やめる</button>
     <div class="hud-title"><b id="p-name">論理 1</b><small id="p-diff">★☆☆</small></div>
+    <img class="kyu p-kyu" id="p-kyu" alt="" aria-hidden="true">
     <div class="hud-time" aria-label="かかった時間"><b id="p-time">0:00</b></div>
   </div>
   <div class="p-body" id="p-body">
@@ -96,6 +99,7 @@
 <section class="screen wrap" id="scr-result" hidden>
   <div class="res-score" id="res-score">
     <div class="modetag" id="res-mode"></div>
+    <img class="kyu res-kyu" id="res-kyu" alt="" aria-hidden="true">
     <div class="res-mark" id="res-mark">せいかい！</div>
     <div class="res-stars" id="res-stars" aria-label="ほし"></div>
     <div class="res-sub" id="res-sub"></div>
@@ -183,6 +187,8 @@
 <script src="js/explain.js"></script>
 <script src="js/explain2.js"></script>
 <script src="js/explain-auto.js"></script>
+<script src="js/kyuppo-rig.js"></script>
+<script src="js/kyu-music.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/app.js"></script>
 <script src="https://kenji111w-tech.github.io/kit/kyuppo-brand.js" defer></script>

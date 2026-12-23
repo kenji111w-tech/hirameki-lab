@@ -1,0 +1,56 @@
+/* ひらめきラボ 磨き（KYUPPO WORKS 設定書 v1・脳トレの 落ちついた 色）
+   紙 #F6F4EE・墨 #23262E・群青 #2F4A8A（見出し・選ぶ もの）・黄 #F5C21B は ごほうび（★・主役の ボタン）だけ。
+   キュッポは 小さな 案内役（リグの 顔を <img> で）。動きは 設定書の ポーズ（idle 2.4s・cheer .7s・flinch .45s）。 */
+:root[data-kyu-theme="bright"] {
+  --kyu-bg: #F6F4EE; --kyu-bg-2: #ECE8DE; --kyu-surface: #FFFDF8; --kyu-surface-2: #F3F0E8;
+  --kyu-line: #D6D0C2; --kyu-ink: #23262E; --kyu-ink-2: #565B66; --kyu-ledge: #23262E;
+  --lab-blue: #2F4A8A; --lab-blue-2: #E8ECF5;
+}
+/* 紙の 地に うすい 方眼（実験ノート） */
+:root[data-kyu-theme="bright"] body {
+  background-color: var(--kyu-bg);
+  background-image: linear-gradient(rgba(47, 74, 138, .045) 1px, transparent 1px), linear-gradient(90deg, rgba(47, 74, 138, .045) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+.play, .p-bar { background-color: var(--kyu-bg); }
+
+/* タイトル */
+.hero-in { position: relative; display: inline-block; line-height: 0; }
+.hero-in canvas { display: block; }
+.hero-kyu { position: absolute; left: 14%; top: 26%; width: 40%; height: auto; transform-origin: 50% 100%; }
+.title-logo { color: var(--lab-blue); }
+.title-logo small { color: var(--kyu-ink-2); }
+.btn.daily { background: var(--lab-blue-2); }
+:root[data-kyu-theme="bright"] .sub-actions .btn { font-size: 16px; padding: 6px 2px; }
+
+/* 見出し・カード */
+.head h2 { color: var(--lab-blue); }
+.q-card, .ex-card, .res-score, .howto-page, .stats div { background: var(--kyu-surface); }
+.q-card h3, .ex-card h3 { color: var(--lab-blue); }
+.hud-title b { color: var(--lab-blue); }
+.choice.sel { background: var(--lab-blue-2); outline-color: var(--lab-blue); }
+.ch .bar i { background: var(--lab-blue); }
+
+/* 問題の 画面：HUD の 案内役 */
+.p-kyu { width: 40px; height: auto; flex: none; margin-right: -2px; transform-origin: 50% 100%; }
+
+/* こたえ合わせ */
+.res-kyu { width: 66px; height: auto; margin: 0 auto -2px; display: block; transform-origin: 50% 100%; }
+.res-stars b { color: #E8B400; }
+
+/* くわしく：考える キュッポ */
+.more-idea { background: var(--lab-blue-2); border-left: 4px solid var(--lab-blue); }
+.more-idea b { color: var(--lab-blue); }
+.more-idea::after { content: ""; display: block; clear: both; }
+.kyu-think { float: left; width: 46px; height: auto; margin: 2px 8px 0 -2px; transform-origin: 50% 100%; }
+
+/* ポーズ（設定書 1-2） */
+@keyframes lab-idle { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-4%) scale(.985, 1.015); } }
+@keyframes lab-cheer { 0% { transform: translateY(0) scale(1.06, .92); } 40% { transform: translateY(-16%) scale(.95, 1.06) rotate(-4deg); } 70% { transform: translateY(-6%) rotate(3deg); } 100% { transform: none; } }
+@keyframes lab-flinch { 0% { transform: none; } 20% { transform: translateX(-5%) scale(1.08, .9) rotate(-6deg); } 45% { transform: translateX(4%) rotate(4deg); } 70% { transform: translateX(-2%) rotate(-2deg); } 100% { transform: none; } }
+.hero-kyu, .kyu-think { animation: lab-idle 2.4s ease-in-out infinite; }
+.kyu.kp-cheer { animation: lab-cheer .7s cubic-bezier(.3, 1.6, .5, 1) both; }
+.kyu.kp-flinch { animation: lab-flinch .45s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-kyu, .kyu-think, .kyu.kp-cheer, .kyu.kp-flinch { animation: none; }
+}

@@ -26,13 +26,13 @@
 
   /* ---------- 記録 ---------- */
   var RECENT_MAX = 40; // ランダムで「さいきん 出た問題」を おぼえておく数
-  function blank() { return { v: 1, settings: { se: true }, solved: {}, passed: {}, seen: {}, daily: null, streak: { last: '', n: 0, best: 0 }, tutorial: false, recent: [] }; }
+  function blank() { return { v: 1, settings: { se: true, bgm: true }, solved: {}, passed: {}, seen: {}, daily: null, streak: { last: '', n: 0, best: 0 }, tutorial: false, recent: [] }; }
   function load() {
     var s = blank();
     try {
       var r = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (r && typeof r === 'object' && !Array.isArray(r)) {
-        if (r.settings && typeof r.settings === 'object') s.settings.se = r.settings.se !== false;
+        if (r.settings && typeof r.settings === 'object') { s.settings.se = r.settings.se !== false; s.settings.bgm = r.settings.bgm !== false; }
         if (r.solved && typeof r.solved === 'object' && !Array.isArray(r.solved)) Object.keys(r.solved).forEach(function (id) {
           var o = r.solved[id]; if (!BY_ID[id] || !o || typeof o !== 'object') return;
           var st = Math.max(1, Math.min(3, o.stars | 0)); s.solved[id] = { stars: st, ms: Math.max(0, +o.ms || 0), date: typeof o.date === 'string' ? o.date.slice(0, 10) : '' };
@@ -112,6 +112,26 @@
   function starsHTML(n, max) { return '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat((max || 3) - n); }
   function timeStr(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 
+  /* ---------- キュッポ（ラボの 案内役。顔は 共通リグ js/kyuppo-rig.js。文字に「1」が まざらないよう <img data:> で 入れる） ---------- */
+  var RIG = window.KyuppoRig, KYU_SRC = {};
+  function kyuSrc(name) { return KYU_SRC[name] || (KYU_SRC[name] = RIG ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(RIG.svg(name, { size: 120 })) : ''); }
+  function kyuImg(name, cls) { return RIG ? '<img class="kyu ' + (cls || '') + '" src="' + kyuSrc(name) + '" alt="" aria-hidden="true" data-mood="' + name + '">' : ''; }
+  function kyuSet(id, name, pose) {
+    var e = $(id); if (!e || !RIG) return;
+    e.src = kyuSrc(name); e.dataset.mood = name; e.classList.remove('kp-cheer', 'kp-flinch');
+    if (pose) { void e.offsetWidth; e.classList.add('kp-' + pose); }
+  }
+  var kyuBackT = 0;
+  function kyuSay(name, pose, ms) { clearTimeout(kyuBackT); kyuSet('p-kyu', name, pose); kyuBackT = setTimeout(function () { if (cur && !cur.done) kyuSet('p-kyu', 'focused'); }, ms || 1500); }
+  // まばたき（3.8 秒ごと 0.14 秒。タイトルと 問題の キュッポ）
+  setInterval(function () {
+    ['hero-kyu', 'p-kyu'].forEach(function (id) {
+      var e = $(id); if (!e || !RIG || e.offsetParent === null) return;
+      var m = e.dataset.mood; if (m !== 'normal') return;
+      e.src = kyuSrc('blink'); setTimeout(function () { if (e.dataset.mood === m) e.src = kyuSrc(m); }, 140);
+    });
+  }, 3800);
+
   /* ---------- タイトル ---------- */
   function dailyId(date) { return H.dailyId(ALL, date); }
   function todayDaily() { return store.daily && store.daily.date === KD.jstDate() ? store.daily : null; }
@@ -122,24 +142,24 @@
     g.save(); g.translate(400, 108);
     g.strokeStyle = '#F5C21B'; g.lineWidth = 7; g.lineCap = 'round';
     for (var i = 0; i < 7; i++) { var a = -Math.PI + i * Math.PI / 6; g.beginPath(); g.moveTo(Math.cos(a) * 84, Math.sin(a) * 84); g.lineTo(Math.cos(a) * 104, Math.sin(a) * 104); g.stroke(); }
-    g.fillStyle = '#FFE58A'; g.strokeStyle = '#18213A'; g.lineWidth = 6; g.lineJoin = 'round';
+    g.fillStyle = '#FFE58A'; g.strokeStyle = '#23262E'; g.lineWidth = 6; g.lineJoin = 'round';
     g.beginPath(); g.arc(0, 0, 62, Math.PI * 0.75, Math.PI * 0.25); g.lineTo(26, 78); g.lineTo(-26, 78); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.beginPath(); if (g.roundRect) g.roundRect(-26, 78, 52, 34, 8); else g.rect(-26, 78, 52, 34); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(-26, 95); g.lineTo(26, 95); g.stroke();
-    g.fillStyle = '#18213A'; g.font = '900 64px sans-serif'; g.textAlign = 'center'; g.fillText('!', 0, 26);
+    g.fillStyle = '#2F4A8A'; g.font = '900 64px sans-serif'; g.textAlign = 'center'; g.fillText('!', 0, 26);
     g.restore();
     // ？たち
-    g.fillStyle = '#C9D2DE'; g.font = '900 54px sans-serif'; g.textAlign = 'center';
+    g.fillStyle = '#C3CBDD'; g.font = '900 54px sans-serif'; g.textAlign = 'center';
     g.fillText('?', 56, 86); g.font = '900 36px sans-serif'; g.fillText('?', 286, 60); g.fillText('?', 520, 230);
-    KD.drawMark(g, 96, 96, 190);
   }
   function renderTitle() {
     $('stage-sub').textContent = cleared() + ' / ' + ALL.length + ' 問・★ ' + totalStars();
     var d = todayDaily();
     $('daily-sub').textContent = d && d.done ? (d.ok ? 'せいかい ' + '★'.repeat(d.stars) + '・また あした' : d.pass ? 'パス・また あした' : 'ざんねん・また あした') : d ? 'とちゅう・1日1回' : 'まだ・1日1回';
     $('btn-sound').textContent = store.settings.se ? '音 オン' : '音 オフ'; $('btn-sound').setAttribute('aria-pressed', store.settings.se ? 'true' : 'false');
-    SND.setMuted(!store.settings.se);
-    drawHero();
+    $('btn-bgm').textContent = store.settings.bgm ? '曲 オン' : '曲 オフ'; $('btn-bgm').setAttribute('aria-pressed', store.settings.bgm ? 'true' : 'false'); $('btn-bgm').disabled = !store.settings.se;
+    SND.setMuted(!store.settings.se); if (SND.setBgm) SND.setBgm(store.settings.bgm);
+    drawHero(); kyuSet('hero-kyu', 'normal');
   }
   function goTitle() { renderTitle(); show('scr-title'); }
 
@@ -218,7 +238,7 @@
     $('p-name').textContent = (mode === 'daily' ? '今日の1問・' : mode === 'random' ? 'ランダム・' : '') + c.short + ' ' + p._no;
     $('p-diff').textContent = '★'.repeat(p.diff) + '☆'.repeat(3 - p.diff);
     $('p-title').textContent = p.title; $('p-q').textContent = v.q; $('p-fig').innerHTML = v.fig;
-    $('p-msg').textContent = ''; passArm(false);
+    $('p-msg').textContent = ''; passArm(false); kyuSet('p-kyu', 'focused');
     renderHints(); renderAnswer(); updateBar(); renderSim();
     show('scr-play'); $('p-body').scrollTop = 0;
     clearInterval(timer); timer = setInterval(tick, 500); tick();
@@ -341,7 +361,7 @@
   }
   function useHint() {
     if (!cur || cur.hints >= cur.p.hints.length) return;
-    cur.hints++; SND.hint(); renderHints();
+    cur.hints++; SND.hint(); renderHints(); kyuSay('wink', 'cheer', 1400);
     if (cur.mode === 'daily') saveDailyProgress();
     var hs = $('p-hints'); if (hs.lastChild && hs.lastChild.scrollIntoView) hs.lastChild.scrollIntoView({ block: 'nearest' });
   }
@@ -355,7 +375,7 @@
     cur.miss++;
     if (v.type === 'choice') { cur.bad.push(cur.sel); cur.sel = null; }
     if (cur.miss >= cur.maxMiss) return finish(false, false);
-    SND.wrong();
+    SND.wrong(); kyuSay('worried', 'flinch', 2200);
     $('p-msg').textContent = 'ちがうようです。もう1度 考えてみよう。';
     var a = $('p-ans'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
     if (v.type === 'choice') renderAnswer(); else if (v.type === 'order') { cur.order = []; renderAnswer(); } else { cur.num = ''; $('numdisp').textContent = ''; }
@@ -427,7 +447,7 @@
   }
   function moreHTML(m) {
     var o = '';
-    if (m.idea) o += '<p class="more-idea"><b>考え方の カギ</b>' + esc(m.idea) + '</p>';
+    if (m.idea) o += '<p class="more-idea">' + kyuImg('focused', 'kyu-think') + '<b>考え方の カギ</b>' + esc(m.idea) + '</p>';
     if (m.viz) o += '<div class="more-viz" aria-live="polite"></div>';
     if (m.steps) o += '<ol class="more-steps">' + m.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><div class="more-nav"><button class="btn small more-next">▶ つぎへ</button><button class="btn small more-all">ぜんぶ 見る</button></div>';
     if (m.table) o += '<div class="more-tw"><table class="more-table">' + m.table.map(function (row, i) { return '<tr>' + row.map(function (c, j) { return (i === 0 || j === 0 ? '<th>' : '<td>') + esc(c) + (i === 0 || j === 0 ? '</th>' : '</td>'); }).join('') + '</tr>'; }).join('') + '</table></div>';
@@ -469,6 +489,7 @@
     var p = BY_ID[r.id], v = view(p), c = CAT[p.cat];
     $('res-mode').textContent = (r.mode === 'daily' ? '今日の1問 ' + r.date.replace(/-/g, '/') + '・' : r.mode === 'random' ? 'ランダム（' + RAND[r.level || 0].name + '）・' : '') + c.name + ' ' + p._no + '「' + p.title + '」';
     var mk = $('res-mark'); mk.textContent = r.ok ? (r.near ? 'おしい！（けたが 1つ ちがい）' : 'せいかい！') : r.pass ? 'パス' : 'ざんねん…'; mk.className = 'res-mark ' + (r.ok ? 'ok' : r.pass ? 'pass' : 'ng'); if (r.near) mk.style.fontSize = '24px'; else mk.style.fontSize = '';
+    kyuSet('res-kyu', !r.ok ? (r.pass ? 'wink' : 'worried') : r.near ? 'happy' : r.stars >= 3 ? 'proud' : r.stars === 2 ? 'excited' : 'happy', r.ok ? 'cheer' : r.pass ? '' : 'flinch');
     $('res-stars').innerHTML = starsHTML(r.stars); $('res-stars').setAttribute('aria-label', 'ほし ' + r.stars);
     $('res-sub').textContent = 'じかん ' + timeStr(r.ms) + '・ヒント ' + r.hints + '・まちがい ' + r.miss;
     $('res-ans').innerHTML = answerHTML(p, v);
@@ -545,6 +566,7 @@
   $('btn-records').onclick = function () { SND.tap(); renderRecords(); };
   $('btn-howto').onclick = function () { SND.tap(); openHowto(); };
   $('btn-sound').onclick = function () { store.settings.se = !store.settings.se; save(); renderTitle(); SND.tap(); };
+  $('btn-bgm').onclick = function () { store.settings.bgm = !store.settings.bgm; save(); renderTitle(); SND.tap(); };
   $('btn-ch-back').onclick = function () { SND.tap(); goTitle(); };
   $('btn-list-back').onclick = function () { SND.tap(); renderChapters(); show('scr-chapters'); };
   $('btn-rec-back').onclick = function () { SND.tap(); goTitle(); };
@@ -566,7 +588,7 @@
   $('btn-rec-save').onclick = function () { SND.tap(); saveRecordImage(); };
   $('btn-reset').onclick = function () {
     if (!resetArmed) { resetArmed = true; $('btn-reset').textContent = 'もう1度 押すと 消えます'; return; }
-    var se = store.settings.se; store = blank(); store.settings.se = se; store.tutorial = true; save(); renderRecords(); toast('記録を 消しました');
+    var se = store.settings.se, bgm = store.settings.bgm; store = blank(); store.settings.se = se; store.settings.bgm = bgm; store.tutorial = true; save(); renderRecords(); toast('記録を 消しました');
   };
   $('howto-next').onclick = function () { SND.page(); if (howtoI < HOWTO.length - 1) { howtoI++; howtoRender(); } else closeHowto(); };
   $('howto-skip').onclick = function () { SND.tap(); closeHowto(); };

@@ -108,3 +108,13 @@ more3（ひらめき）・more4（数理）・more5（論理）・more6（天び
 `/tmp` で 使った さがし方（のこしていない）：①仲間はずれの数＝乱数で 5つ えらび `HL.oddOut` が 1つだけに なる組 ②条件推理＝手がかりの ひな型（文と 関数の 組）を 乱数で 3〜6こ 組み、`H.unique` が 通って「どの手がかりも 必要」な組
 ③数当て（ヒット＆ブロー）・半分だけ 当たる 予想・うそつきの人数つき 犯人当て＝乱数で 作って 答えが 1つの もの ④天びん＝`weighGen`（more6.js。ありうる 重さの ならびを 全部 わたす）で 回数を 出してから 問題に する。
 かいせつに 手順を 書いた ものは、その手順を 実際に 動かして 確かめた（ホットケーキ・バケツ・川わたり・あかり）。
+
+## 磨き（KYUPPO WORKS 設定書 v1・2026-12-24）
+- 色：脳トレの 落ちついた 家族（`css/lab-art.css`：紙 #F6F4EE・うすい 方眼・墨 #23262E・群青 #2F4A8A。黄は ★と 主役の ボタンだけ）。タイトルの 電球の 線も 墨／群青
+- キュッポ（案内役・リグ `js/kyuppo-rig.js`＝brand の 写し。`<img data:>` で 入れるので 文字に「1」が まざらない）：
+  タイトル＝ふつう（ふわふわ・3.8 秒ごと まばたき）／問題の HUD＝考える 間 focused・ヒント wink・まちがい worried＋flinch（2.2 秒で focused に もどる）／
+  こたえ合わせ＝★3 proud・★2 excited・★1／おしい happy（cheer）・パス wink・まちがい worried／くわしく＝「考え方の カギ」の 横に focused（ふわふわ）。動きを減らす では 動かない
+- 曲：`audio/lab.m4a`「ひらめきの 小部屋」（D・92 BPM・62.6 秒・エレピ／マレット／セレスタ・8小節ごとに ひらめきの「ぴん」）。作曲 `tools/music/polish4_tracks.py`（lab）。kyu-music.js（vol 0.13＝小さめ）
+- スイッチ：タイトルに「曲 オン／オフ」（`settings.bgm`。音 オフの ときは 押せない）。音 オフ＝ぜんぶ 消す／曲 オフ＝曲だけ
+- 効果音：master 0.45・4家族（`js/sound.js`）。正解の ファンファーレ中は 曲を 小さく。iOS：audioSession playback・interrupted も 次の タップで resume
+- 写真：`shots/polish/`（前後 7場面＋contact_sheet.png。`python3 tools/polish/shots.py`）。テスト：`tests/test_polish.py`
