@@ -267,3 +267,67 @@
     M[p.id] = MK[p.kind](p); HI.moreAuto[p.id] = p.kind;
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---------- 「うごかして ためす」の 問題（js/sims.js）：最少の 手順を 幅優先で さがし、部品で 図と 文を 作る（回数・分が answer と 合う ときだけ） ---------- */
+(function (g) {
+  'use strict';
+  var HI = g.HIRAMEKI, M = HI.more, S = HI.sims || {}, X = HI.explainParts || {}, P = {};
+  (HI.puzzles || []).forEach(function (p) { P[p.id] = p; });
+  function bfs(start, next, goal) {
+    var key = JSON.stringify, prev = {}, q = [start]; prev[key(start)] = null;
+    while (q.length) { var s = q.shift(); if (goal(s)) { var path = []; for (var k = key(s); prev[k]; k = key(prev[k][0])) path.unshift(prev[k][1]); return path; }
+      next(s).forEach(function (n) { var k = key(n[0]); if (!(k in prev)) { prev[k] = [s, n[1]]; q.push(n[0]); } }); }
+    return null;
+  }
+  Object.keys(S).forEach(function (id) {
+    var c = S[id], p = P[id]; if (!p || M[id] || p.type !== 'number') return;
+    try {
+      if (c.kind === 'jugs' && (c.goal || c.goal2) && HI.explainJug) {
+        var caps = c.caps, goal = function (v) { return c.goal2 ? v.filter(function (x) { return x === c.goal2; }).length >= 2 : c.goal[0] < 0 ? v.indexOf(c.goal[1]) >= 0 : v[c.goal[0]] === c.goal[1]; };
+        var path = bfs(c.init, function (v) {
+          var out = [];
+          v.forEach(function (x, i) {
+            if (c.tap && x < caps[i]) { var a = v.slice(); a[i] = caps[i]; out.push([a, 'f' + i]); }
+            if (c.tap && x > 0) { a = v.slice(); a[i] = 0; out.push([a, 'e' + i]); }
+            v.forEach(function (y, j) { if (i !== j && x > 0 && y < caps[j]) { var d = Math.min(x, caps[j] - y); a = v.slice(); a[i] -= d; a[j] += d; out.push([a, 'p' + i + j]); } });
+          });
+          return out;
+        }, goal);
+        if (!path || path.length !== p.answer) return;
+        var v = c.init.slice(); path.forEach(function (op) { var a = +op[1], b = +op[2]; if (op[0] === 'f') v[a] = caps[a]; else if (op[0] === 'e') v[a] = 0; else { var d = Math.min(v[a], caps[b] - v[b]); v[a] -= d; v[b] += d; } });
+        var gi = c.goal2 ? v.indexOf(c.goal2) : c.goal[0] < 0 ? v.indexOf(c.goal[1]) : c.goal[0];
+        M[id] = HI.explainJug(caps, path, [gi, v[gi]], '目もりが ない ときは「満タン」と「から」だけが 正確。大きい 入れものから 小さい 入れものを 何回か くみ出して、あまりを 作る。', c.init);
+      } else if (c.kind === 'bridge' && X.bridgeViz) {
+        var T = c.times, n = T.length, best = {}, pq = [[0, (1 << n) - 1, 0, []]]; /* 費用・こちらに いる 人（ビット）・ライトの 岸・手順 */
+        var res = null;
+        while (pq.length) {
+          pq.sort(function (x, y) { return x[0] - y[0]; }); var s = pq.shift(), k = s[1] + ':' + s[2];
+          if (best[k] != null && best[k] <= s[0]) continue; best[k] = s[0];
+          if (!s[1]) { res = s; break; }
+          var side = s[2] ? ((1 << n) - 1) ^ s[1] : s[1], ids = []; for (var i = 0; i < n; i++) if (side >> i & 1) ids.push(i);
+          (function sub(st, from, pick) {
+            if (pick.length) { var mask = 0, t = 0; pick.forEach(function (q) { mask |= 1 << q; t = Math.max(t, T[q]); }); pq.push([s[0] + t, s[1] ^ mask, 1 - s[2], s[3].concat([pick.map(function (q) { return T[q]; })])]); }
+            if (pick.length >= c.cap) return;
+            for (var q = from; q < ids.length; q++) sub(st, q + 1, pick.concat([ids[q]]));
+          })(0, 0, []);
+        }
+        if (!res || res[0] !== p.answer) return;
+        M[id] = X.bridgeViz(id, T, res[3], res[0], 'いちばん おそい 人たちを まとめて 1回で わたらせ、ライトを もどす 役は はやい 人に する。');
+      } else if (c.kind === 'ferry' && X.ferry) {
+        var N = c.items.length, ok = function (sd) { for (var s2 = 0; s2 < 2; s2++) { if (sd[0] === s2) continue; for (var j = 0; j < c.bad.length; j++) if (sd[c.bad[j][0] + 1] === s2 && sd[c.bad[j][1] + 1] === s2) return false; } return true; };
+        var st0 = [0]; for (i = 0; i < N; i++) st0.push(0);
+        var fp = bfs(st0, function (sd) {
+          var out = [], here = []; for (var i2 = 1; i2 <= N; i2++) if (sd[i2] === sd[0]) here.push(i2);
+          (function sub(from, pick) {
+            var a = sd.slice(); a[0] = 1 - a[0]; pick.forEach(function (q) { a[q] = 1 - a[q]; }); if (ok(a)) out.push([a, pick.map(function (q) { return c.items[q - 1]; })]);
+            if (pick.length >= c.cap) return; for (var q = from; q < here.length; q++) sub(q + 1, pick.concat([here[q]]));
+          })(0, []);
+          return out;
+        }, function (sd) { return sd.every(function (x) { return x === 1; }); });
+        if (!fp || fp.length !== p.answer) return;
+        M[id] = X.ferry(id, fp, { expect: p.answer, idea: '農夫が いない 岸に「あぶない 組」を 残さない。行ったり 来たり する 回数が いちばん 少ない 順を さがす。' });
+      }
+      if (M[id]) HI.moreAuto[id] = 'sims-' + c.kind;
+    } catch (e) { if (typeof console !== 'undefined') console.warn('sims explain', id, e.message); }
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
