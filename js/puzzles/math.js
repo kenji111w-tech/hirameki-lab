@@ -100,8 +100,8 @@
     },
     {
       id: 'A08', cat: 'math', diff: 2, title: 'ひっくり返した足し算',
-      q: 'A・B・C は それぞれ ちがう数字（0 ではない）です。\n\n　　A B\n＋　B A\n―――――\n　C A C\n\n2けたの数「AB」は いくつ？',
-      type: 'number', answer: 29, unit: '',
+      q: '下の 足し算で、A・B・C は それぞれ ちがう数字（0 ではない）です。同じ文字は 同じ数字。\n\n2けたの数「AB」は いくつ？',
+      type: 'number', answer: 29, unit: '', fig: { calc: ['AB', '+BA', '-', 'CAC'] },
       hints: ['2けた＋2けたは 多くても 198。答えの 百の位 C は 1 に決まる。', 'AB＋BA は かならず 11 の倍数。1□1 の形で 11 の倍数に なるのは？'],
       ex: 'C は くり上がりの 1。AB＋BA＝11×(A＋B) なので、答え「1A1」は 11 の倍数 → 121 だけ。A＝2、A＋B＝11 より B＝9。29＋92＝121 です。',
       check: function (H) { var d = H.range(1, 9); return H.unique(H.product({ A: d, B: d, C: d }), [function (w) { return w.A !== w.B && w.B !== w.C && w.A !== w.C; }, function (w) { return 10 * w.A + w.B + 10 * w.B + w.A === 101 * w.C + 10 * w.A; }], function (w) { return 10 * w.A + w.B; }); }

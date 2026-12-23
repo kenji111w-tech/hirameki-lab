@@ -17,7 +17,7 @@
   type: 'choice', choices: [...], keys: [...]（省略可。check の返す値と くらべる 機械用の名前）, answer: 正解の番号,
   // または type: 'number', answer: 整数（0以上・6けたまで）, unit: '回', digits: 3（0 から始まる番号用）
   // または type: 'order', items: [...], answer: [items の番号を 正しい順に],
-  fig: { grid: [4, 3] } | { slide: [3, 2] } | { tri6: 1 }（図。足すなら app.js の figHTML に）,
+  fig: { grid: [4, 3] } | { slide: [3, 2] } | { tri6: 1 } | { calc: ['AB', '+BA', '-', 'CAC'] }（図・筆算。足すなら app.js の figHTML に）,
   hints: [...], ex: '…',
   check: function (H) { /* 総当たり・探索で 答えを 出して 返す。answer を 見ては いけない */ } }
 ```
@@ -54,5 +54,5 @@ xor の問題は、1・2行目の どこかで 線が 重なるように（重�
 - 記録のキーは `hirameki.v1` だけ。ポータルの 許可リストは `hirameki.` の頭。
 - 今日の1問＝`id を 文字順に ならべた一覧[ hash('hirameki-daily-'+日付) % 数 ]`。問題を 足すと 先の日の わりあては 変わる（その日の とちゅうの人は 保存した id の まま）。
 - 刻印：問題の画面は `data-kyuppo-play` で 隠す。ほかは キット 1.2.0 が よける。
-- 問題数を 変えたら：`index.html` の description、ポータルの `catalog.json` の desc（「169問」）を 直す。
+- 問題数を 変えたら：`index.html` の description、ポータルの `catalog.json` の desc（「200問以上」）を 直す。
 - まだ：BGM／英語／川わたりを 実際に 動かす画面。
