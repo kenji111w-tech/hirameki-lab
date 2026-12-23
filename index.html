@@ -87,7 +87,7 @@
   </div>
   <div class="p-bar">
     <button class="btn" id="btn-hint">ヒント<small id="hint-left">0/2</small></button>
-    <button class="btn" id="btn-giveup" hidden>答えを見る</button>
+    <button class="btn" id="btn-pass">パス<small>答えを 見る</small></button>
     <button class="btn primary" id="btn-answer" disabled>こたえる</button>
   </div>
 </section>
@@ -106,6 +106,7 @@
     <h3>かいせつ</h3>
     <div class="ex-text" id="res-ex"></div>
     <div class="ex-model" id="res-model" hidden></div>
+    <details class="ex-more" id="res-more" hidden><summary>くわしく（じゅんばんに 考える）</summary><div id="res-more-body"></div></details>
   </div>
   <div class="res-actions">
     <button class="btn primary big" id="btn-next">つぎの問題</button>
@@ -179,6 +180,7 @@
 <script src="js/puzzles/more15.js"></script>
 <script src="js/puzzles/more16.js"></script>
 <script src="js/sims.js"></script>
+<script src="js/explain.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/app.js"></script>
 <script src="https://kenji111w-tech.github.io/kit/kyuppo-brand.js" defer></script>

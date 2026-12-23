@@ -26,7 +26,7 @@
 
   /* ---------- 記録 ---------- */
   var RECENT_MAX = 40; // ランダムで「さいきん 出た問題」を おぼえておく数
-  function blank() { return { v: 1, settings: { se: true }, solved: {}, seen: {}, daily: null, streak: { last: '', n: 0, best: 0 }, tutorial: false, recent: [] }; }
+  function blank() { return { v: 1, settings: { se: true }, solved: {}, passed: {}, seen: {}, daily: null, streak: { last: '', n: 0, best: 0 }, tutorial: false, recent: [] }; }
   function load() {
     var s = blank();
     try {
@@ -37,9 +37,10 @@
           var o = r.solved[id]; if (!BY_ID[id] || !o || typeof o !== 'object') return;
           var st = Math.max(1, Math.min(3, o.stars | 0)); s.solved[id] = { stars: st, ms: Math.max(0, +o.ms || 0), date: typeof o.date === 'string' ? o.date.slice(0, 10) : '' };
         });
+        if (r.passed && typeof r.passed === 'object' && !Array.isArray(r.passed)) Object.keys(r.passed).forEach(function (id) { if (BY_ID[id] && !s.solved[id]) s.passed[id] = 1; });
         if (r.seen && typeof r.seen === 'object' && !Array.isArray(r.seen)) Object.keys(r.seen).forEach(function (id) { if (BY_ID[id]) s.seen[id] = 1; });
         var d = r.daily;
-        if (d && typeof d === 'object' && typeof d.date === 'string' && BY_ID[d.id]) s.daily = { date: d.date.slice(0, 10), id: d.id, hints: Math.max(0, Math.min(2, d.hints | 0)), miss: Math.max(0, Math.min(9, d.miss | 0)), bad: Array.isArray(d.bad) ? d.bad.filter(function (x) { return typeof x === 'number'; }).slice(0, 9) : [], done: !!d.done, ok: !!d.ok, stars: Math.max(0, Math.min(3, d.stars | 0)), ms: Math.max(0, +d.ms || 0) };
+        if (d && typeof d === 'object' && typeof d.date === 'string' && BY_ID[d.id]) s.daily = { date: d.date.slice(0, 10), id: d.id, hints: Math.max(0, Math.min(2, d.hints | 0)), miss: Math.max(0, Math.min(9, d.miss | 0)), bad: Array.isArray(d.bad) ? d.bad.filter(function (x) { return typeof x === 'number'; }).slice(0, 9) : [], done: !!d.done, ok: !!d.ok, pass: !!d.pass, stars: Math.max(0, Math.min(3, d.stars | 0)), ms: Math.max(0, +d.ms || 0) };
         var k = r.streak;
         if (k && typeof k === 'object') s.streak = { last: typeof k.last === 'string' ? k.last.slice(0, 10) : '', n: Math.max(0, k.n | 0), best: Math.max(0, k.best | 0) };
         s.tutorial = !!r.tutorial;
@@ -135,7 +136,7 @@
   function renderTitle() {
     $('stage-sub').textContent = cleared() + ' / ' + ALL.length + ' 問・★ ' + totalStars();
     var d = todayDaily();
-    $('daily-sub').textContent = d && d.done ? (d.ok ? 'せいかい ' + '★'.repeat(d.stars) + '・また あした' : 'ざんねん・また あした') : d ? 'とちゅう・1日1回' : 'まだ・1日1回';
+    $('daily-sub').textContent = d && d.done ? (d.ok ? 'せいかい ' + '★'.repeat(d.stars) + '・また あした' : d.pass ? 'パス・また あした' : 'ざんねん・また あした') : d ? 'とちゅう・1日1回' : 'まだ・1日1回';
     $('btn-sound').textContent = store.settings.se ? '音 オン' : '音 オフ'; $('btn-sound').setAttribute('aria-pressed', store.settings.se ? 'true' : 'false');
     SND.setMuted(!store.settings.se);
     drawHero();
@@ -195,9 +196,9 @@
     var g = $('q-grid'); g.innerHTML = ''; var last = 0;
     c.list.forEach(function (p, i) {
       if (p.diff !== last) { last = p.diff; g.appendChild(el('div', 'diff-sep', ['', 'やさしい', 'ふつう', 'むずかしい'][p.diff] + ' ' + '★'.repeat(p.diff))); }
-      var s = store.solved[p.id], open = isOpen(c, i), b = el('button', 'btn q-cell' + (s ? ' done' : '') + (open ? '' : ' lock'));
-      b.innerHTML = (i + 1) + '<small>' + (s ? starsHTML(s.stars) : open ? '・・・' : 'まだ') + '</small>';
-      b.dataset.id = p.id; b.disabled = !open; b.setAttribute('aria-label', c.name + ' ' + (i + 1) + (s ? ' クリア ほし' + s.stars : ''));
+      var s = store.solved[p.id], ps = !s && store.passed[p.id], open = isOpen(c, i), b = el('button', 'btn q-cell' + (s ? ' done' : ps ? ' passed' : '') + (open ? '' : ' lock'));
+      b.innerHTML = (i + 1) + '<small>' + (s ? starsHTML(s.stars) : ps ? 'パス' : open ? '・・・' : 'まだ') + '</small>';
+      b.dataset.id = p.id; b.disabled = !open; b.setAttribute('aria-label', c.name + ' ' + (i + 1) + (s ? ' クリア ほし' + s.stars : ps ? ' パスした問題' : ''));
       b.onclick = function () { SND.tap(); startPuzzle(p, 'stage'); };
       g.appendChild(b);
     });
@@ -217,7 +218,7 @@
     $('p-name').textContent = (mode === 'daily' ? '今日の1問・' : mode === 'random' ? 'ランダム・' : '') + c.short + ' ' + p._no;
     $('p-diff').textContent = '★'.repeat(p.diff) + '☆'.repeat(3 - p.diff);
     $('p-title').textContent = p.title; $('p-q').textContent = v.q; $('p-fig').innerHTML = v.fig;
-    $('p-msg').textContent = ''; $('btn-giveup').hidden = true; $('btn-hint').hidden = false;
+    $('p-msg').textContent = ''; passArm(false);
     renderHints(); renderAnswer(); updateBar(); renderSim();
     show('scr-play'); $('p-body').scrollTop = 0;
     clearInterval(timer); timer = setInterval(tick, 500); tick();
@@ -359,36 +360,62 @@
     var a = $('p-ans'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
     if (v.type === 'choice') renderAnswer(); else if (v.type === 'order') { cur.order = []; renderAnswer(); } else { cur.num = ''; $('numdisp').textContent = ''; }
     updateBar();
-    if (cur.miss >= 2) $('btn-giveup').hidden = false, $('btn-hint').hidden = cur.hints >= cur.p.hints.length;
+    if (cur.miss >= 2) $('p-msg').textContent = 'ちがうようです。むずかしければ「パス」で 答えと かいせつを 見られます。';
     if (cur.mode === 'daily') saveDailyProgress();
   }
+  /* パス：答えと かいせつを 見る。クリアには ならない（★なし・あとで もう1度 挑戦できる）。今日の1問は「今日の分は 終わり」に なるので、1回 たしかめる */
+  var passT = 0;
+  function passArm(on) { clearTimeout(passT); var b = $('btn-pass'); b.classList.toggle('armed', !!on); b.innerHTML = on ? 'もう1度 おす<small>答えを 見る</small>' : 'パス<small>答えを 見る</small>'; if (on) passT = setTimeout(function () { passArm(false); }, 4000); }
+  function pass() {
+    if (!cur || cur.done) return;
+    if (cur.mode === 'daily' && !$('btn-pass').classList.contains('armed')) { SND.tap(); passArm(true); toast('今日の1問を パスしますか？ もう1度 おすと 答えを 見ます'); return; }
+    passArm(false); finish(false, false, true);
+  }
   var lastResult = null;
-  function finish(ok, near) {
+  function finish(ok, near, passed) {
     var p = cur.p, ms = Math.round(elapsed()); cur.done = true; clearInterval(timer);
     var stars = !ok ? 0 : near ? 1 : Math.max(1, 3 - cur.hints - cur.miss);
     var prev = store.solved[p.id], newBest = false, today = KD.jstDate();
     if (ok) {
       if (!prev || stars > prev.stars) { store.solved[p.id] = { stars: stars, ms: ms, date: today }; newBest = !!prev; }
       else if (ms < prev.ms && stars === prev.stars) prev.ms = ms;
-    }
+      delete store.passed[p.id];
+    } else if (passed && !prev) store.passed[p.id] = 1;
     if (cur.mode === 'daily') {
-      store.daily = { date: today, id: p.id, hints: cur.hints, miss: cur.miss, bad: cur.bad.slice(), done: true, ok: ok, stars: stars, ms: ms };
+      store.daily = { date: today, id: p.id, hints: cur.hints, miss: cur.miss, bad: cur.bad.slice(), done: true, ok: ok, pass: !!passed, stars: stars, ms: ms };
       var k = store.streak, y = KD.jstDate(Date.now() - 864e5);
       if (k.last !== today) { k.n = k.last === y ? k.n + 1 : 1; k.last = today; k.best = Math.max(k.best, k.n); }
     }
     save();
-    lastResult = { id: p.id, mode: cur.mode, level: cur.level, ok: ok, near: near, stars: stars, ms: ms, hints: cur.hints, miss: cur.miss, date: today, newBest: newBest };
-    if (ok) { (near ? SND.near : SND.correct)(); for (var i = 0; i < stars; i++) SND.star(i); } else SND.wrong();
+    lastResult = { id: p.id, mode: cur.mode, level: cur.level, ok: ok, near: near, pass: !!passed, stars: stars, ms: ms, hints: cur.hints, miss: cur.miss, date: today, newBest: newBest };
+    if (ok) { (near ? SND.near : SND.correct)(); for (var i = 0; i < stars; i++) SND.star(i); } else if (passed) SND.page(); else SND.wrong();
     showResult(lastResult);
+  }
+  /* くわしく：じゅんばんに 考える かいせつ（js/explain.js。ある 問題だけ）。まちがい・パスの ときは はじめから ひらく */
+  var MORE = window.HIRAMEKI.more || {};
+  function moreHTML(m) {
+    var o = '';
+    if (m.idea) o += '<p class="more-idea"><b>考え方の カギ</b>' + esc(m.idea) + '</p>';
+    if (m.steps) o += '<ol class="more-steps">' + m.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
+    if (m.table) o += '<div class="more-tw"><table class="more-table">' + m.table.map(function (row, i) { return '<tr>' + row.map(function (c, j) { return (i === 0 || j === 0 ? '<th>' : '<td>') + esc(c) + (i === 0 || j === 0 ? '</th>' : '</td>'); }).join('') + '</tr>'; }).join('') + '</table></div>';
+    if (m.bars) o += '<div class="more-bars">' + m.bars.map(function (b) { return '<div class="more-bar"><span>' + esc(b[0]) + '</span><div>' + b[1].map(function (s) { return '<i class="' + (s[2] ? 'k' : '') + '" style="flex:' + s[1] + '">' + esc(s[0]) + '</i>'; }).join('') + '</div></div>'; }).join('') + '</div>';
+    if (m.note) o += '<p class="more-note">' + esc(m.note) + '</p>';
+    return o;
+  }
+  function renderMore(p, open) {
+    var d = $('res-more'), m = MORE[p.id];
+    if (!m) { d.hidden = true; $('res-more-body').innerHTML = ''; return; }
+    $('res-more-body').innerHTML = moreHTML(m); d.hidden = false; d.open = !!open;
   }
   function showResult(r) {
     var p = BY_ID[r.id], v = view(p), c = CAT[p.cat];
     $('res-mode').textContent = (r.mode === 'daily' ? '今日の1問 ' + r.date.replace(/-/g, '/') + '・' : r.mode === 'random' ? 'ランダム（' + RAND[r.level || 0].name + '）・' : '') + c.name + ' ' + p._no + '「' + p.title + '」';
-    var mk = $('res-mark'); mk.textContent = r.ok ? (r.near ? 'おしい！（けたが 1つ ちがい）' : 'せいかい！') : 'ざんねん…'; mk.className = 'res-mark ' + (r.ok ? 'ok' : 'ng'); if (r.near) mk.style.fontSize = '24px'; else mk.style.fontSize = '';
+    var mk = $('res-mark'); mk.textContent = r.ok ? (r.near ? 'おしい！（けたが 1つ ちがい）' : 'せいかい！') : r.pass ? 'パス' : 'ざんねん…'; mk.className = 'res-mark ' + (r.ok ? 'ok' : r.pass ? 'pass' : 'ng'); if (r.near) mk.style.fontSize = '24px'; else mk.style.fontSize = '';
     $('res-stars').innerHTML = starsHTML(r.stars); $('res-stars').setAttribute('aria-label', 'ほし ' + r.stars);
     $('res-sub').textContent = 'じかん ' + timeStr(r.ms) + '・ヒント ' + r.hints + '・まちがい ' + r.miss;
     $('res-ans').innerHTML = answerHTML(p, v);
     $('res-ex').textContent = p.ex;
+    renderMore(p, !r.ok);
     var md = $('res-model');
     if (p.kind === 'fermi') {
       var prod = p.model.reduce(function (a, m) { return a * m[1]; }, 1);
@@ -399,7 +426,7 @@
     $('btn-next').hidden = !nx && r.mode !== 'random'; $('btn-next').dataset.id = nx ? nx.id : '';
     $('btn-next').textContent = r.mode === 'random' ? 'つぎの ランダム' : 'つぎの問題';
     $('btn-res-list').textContent = r.mode === 'daily' ? 'タイトルへ' : r.mode === 'random' ? 'ステージへ' : '一覧へ';
-    $('res-note').textContent = r.mode === 'daily' ? '今日の1問は 1日1回。あしたは 別の問題です。' + (store.streak.n > 1 ? '（' + store.streak.n + '日 つづけて 挑戦中）' : '') : r.ok ? '' : r.mode === 'random' ? 'この問題は 分野の 一覧からも 挑戦できます。' : 'この問題は 一覧から もう1度 挑戦できます。';
+    $('res-note').textContent = r.mode === 'daily' ? '今日の1問は 1日1回。あしたは 別の問題です。' + (store.streak.n > 1 ? '（' + store.streak.n + '日 つづけて 挑戦中）' : '') : r.ok ? '' : (r.pass ? 'パスした問題は クリアに なりません（★なし）。' : '') + (r.mode === 'random' ? 'この問題は 分野の 一覧からも 挑戦できます。' : 'この問題は 一覧から もう1度 挑戦できます。');
     show('scr-result');
   }
   function nextOf(p) {
@@ -411,7 +438,7 @@
   function quit() { if (!cur) return; if (cur.mode === 'daily' && !cur.done) saveDailyProgress(); clearInterval(timer); var m = cur.mode, cat = cur.p.cat; cur = null; if (m === 'daily') goTitle(); else if (m === 'random') { renderChapters(); show('scr-chapters'); } else openList(cat); }
   function openDaily() {
     var d = todayDaily();
-    if (d && d.done) { lastResult = { id: d.id, mode: 'daily', ok: d.ok, near: false, stars: d.stars, ms: d.ms, hints: d.hints, miss: d.miss, date: d.date, newBest: false }; showResult(lastResult); toast('今日の1問は もう 終わりました'); return; }
+    if (d && d.done) { lastResult = { id: d.id, mode: 'daily', ok: d.ok, pass: !!d.pass, near: false, stars: d.stars, ms: d.ms, hints: d.hints, miss: d.miss, date: d.date, newBest: false }; showResult(lastResult); toast('今日の1問は もう 終わりました'); return; }
     startPuzzle(BY_ID[d ? d.id : dailyId(KD.jstDate())], 'daily');
   }
 
@@ -473,7 +500,7 @@
   });
   $('btn-hint').onclick = useHint;
   $('btn-answer').onclick = submit;
-  $('btn-giveup').onclick = function () { if (cur && !cur.done) finish(false, false); };
+  $('btn-pass').onclick = pass;
   $('btn-next').onclick = function () { SND.tap(); var r = lastResult; if (r && r.mode === 'random') { startRandom(r.level); return; } var p = BY_ID[$('btn-next').dataset.id]; if (p) startPuzzle(p, 'stage'); };
   RAND.forEach(function (_, i) { $('btn-rand-' + i).onclick = function () { SND.tap(); startRandom(i); }; });
   $('btn-res-list').onclick = function () { SND.tap(); var r = lastResult; cur = null; if (r && r.mode === 'stage') openList(BY_ID[r.id].cat); else if (r && r.mode === 'random') { renderChapters(); show('scr-chapters'); } else goTitle(); };
@@ -495,7 +522,7 @@
   /* テスト・デバッグ用 */
   window.Hirameki = {
     puzzles: ALL, cats: CATS, store: function () { return store; }, view: view, dailyId: dailyId, cur: function () { return cur; }, last: function () { return lastResult; },
-    open: function (id, mode) { startPuzzle(BY_ID[id], mode || 'stage'); }, fmtNum: fmtNum, pickRandom: pickRandom, startRandom: startRandom, randPool: randPool, sims: SIMS, simStart: simStart, simAct: simAct
+    open: function (id, mode) { startPuzzle(BY_ID[id], mode || 'stage'); }, fmtNum: fmtNum, pickRandom: pickRandom, startRandom: startRandom, randPool: randPool, sims: SIMS, more: MORE, moreHTML: moreHTML, simStart: simStart, simAct: simAct
   };
   goTitle();
 })();

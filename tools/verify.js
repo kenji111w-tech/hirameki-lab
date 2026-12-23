@@ -11,6 +11,7 @@ const path = require('path'), fs = require('fs');
 const root = path.join(__dirname, '..');
 require(path.join(root, 'js/engine.js'));
 fs.readdirSync(path.join(root, 'js/puzzles')).filter(f => f.endsWith('.js')).sort().forEach(f => require(path.join(root, 'js/puzzles', f)));
+require(path.join(root, 'js/explain.js'));
 const H = globalThis.HL, P = globalThis.HIRAMEKI.puzzles;
 const verbose = process.argv.includes('-v');
 const CATS = ['seq', 'matrix', 'logic', 'scale', 'move', 'lateral', 'math', 'fermi'];
@@ -120,6 +121,24 @@ for (const p of P) {
   if (errs.length) errs.forEach(m => fail(p, m));
   else { count[p.cat] = count[p.cat] || { hand: 0, family: 0 }; count[p.cat][(p.kind && p.kind !== 'fermi') ? 'family' : 'hand']++; if (verbose) console.log('OK  ' + p.id + '  ' + p.title); }
 }
+/* ---------- 「くわしく」（js/explain.js）：id が ある・形が 正しい・中身が ある ---------- */
+{
+  const MORE = globalThis.HIRAMEKI.more || {}, X = { id: 'くわしく' };
+  for (const id of Object.keys(MORE)) {
+    const m = MORE[id], bad = [];
+    if (!ids[id]) bad.push('問題が ない');
+    if (!Array.isArray(m.steps) || m.steps.length < 2 || m.steps.some(t => typeof t !== 'string' || t.length < 6)) bad.push('steps は 2つ以上の 文');
+    if (m.idea != null && typeof m.idea !== 'string') bad.push('idea は 文');
+    if (m.note != null && typeof m.note !== 'string') bad.push('note は 文');
+    if (m.table && !(Array.isArray(m.table) && m.table.length >= 2 && m.table.every(r => Array.isArray(r) && r.length === m.table[0].length && r.every(c => typeof c === 'string')))) bad.push('table は 同じ 列数の 文字の 表');
+    if (m.bars && !(Array.isArray(m.bars) && m.bars.every(b => typeof b[0] === 'string' && Array.isArray(b[1]) && b[1].every(s => typeof s[0] === 'string' && s[1] > 0)))) bad.push('bars の 形');
+    Object.keys(m).forEach(k => { if (!['idea', 'steps', 'table', 'bars', 'note'].includes(k)) bad.push('知らない 項目 ' + k); });
+    if (/IQ/i.test(JSON.stringify(m))) bad.push('「IQ」という言葉は 使わない');
+    bad.forEach(b => fail(X, id + '：' + b));
+  }
+  console.log('くわしく：' + Object.keys(MORE).length + ' 問');
+}
+
 /* ---------- 今日の1問の わりあてが 動いていないか（tests/daily_golden.json と くらべる） ----------
  * 書き直す：node tools/verify.js --daily-golden（新しい since の期を 足したときだけ。前の期の日は 変わらないことを 先に確かめる） */
 (function () {
