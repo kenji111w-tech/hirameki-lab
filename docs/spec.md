@@ -45,6 +45,8 @@
 - **今日の1問**：日本時間（JST）の 日付から 決まる 1問。どの端末でも 同じ。1日1回（答えるか 答えを見たら 終わり。その日は 結果と かいせつだけ 見られる）。
   とちゅうで やめても、ヒント・まちがいの数は 残る（入り直して ごまかせない）。正解すれば ステージの クリアにも なる。
   解き終えた日が つづくと 連続日数が ふえる。
+- **ランダム**（分野えらびの 上）：[まぜこぜ][かんたん][ふつう][むずかしい]。全部の 分野から その むずかしさの 問題を 1問ずつ 出す。さいきん 出た 40問は さける。答え方・ヒント・かいせつ・★・記録は ステージと 同じ（記録は 問題ごとに 共通）。こたえ合わせから[つぎの ランダム]で 続けられる。
+- **今日の1問の わりあて**：問題を 足しても、足した問題が 入りはじめる日（since）より 前の日は 変わらない。2026-12-24 からは、全問を 1回ずつ まわる（1周するまで 同じ問題は 出ない）。
 - **結果の画像**：720×960 の PNG（ゲーム名・モード・日付・時間・★・問題の名前・ヒント/まちがい・全体の クリア数）。答えは 書かない（ネタばれ防止）。共有できる端末は 共有、できなければ ダウンロード。
 
 ## 5. 音・見た目
@@ -54,7 +56,7 @@
 
 ## 6. 保存
 - `localStorage['hirameki.v1']` だけ（キーは `hirameki.` で 始まる）。
-  `{v, settings:{se}, solved:{id:{stars,ms,date}}, seen:{id:1}, daily:{date,id,hints,miss,bad,done,ok,stars,ms}, streak:{last,n,best}, tutorial}`
+  `{v, settings:{se}, solved:{id:{stars,ms,date}}, seen:{id:1}, daily:{date,id,hints,miss,bad,done,ok,stars,ms}, streak:{last,n,best}, tutorial, recent:[id…（ランダムで 出た 直近 40問）]}`
 - こわれた値・使えない localStorage でも 動く。
 - キュッポ工房キット：`<meta name="kyuppo-game" content="hirameki-lab">`・`#other-games-slot`・`KyuppoBrand.onTutorial`。キットが 読めなくても 遊べる。
 
