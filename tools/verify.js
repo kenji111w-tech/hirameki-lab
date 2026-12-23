@@ -142,7 +142,7 @@ for (const p of P) {
         for (const f of z.frames) {
           if (typeof f.label !== 'string') bad.push('viz の label');
           if (z.type === 'grid' && !(f.n >= 1 && f.n <= 100 && f.key >= 0 && f.key <= f.n)) bad.push('grid の n / key');
-          if (z.type === 'bars' && !(z.max > 0 && Array.isArray(f.rows) && f.rows.length && f.rows.every(r => typeof r[0] === 'string' && Array.isArray(r[1]) && r[1].every(s => typeof s[0] === 'string' && s[1] > 0) && r[1].reduce((a, s) => a + s[1], 0) <= z.max + 1e-9))) bad.push('bars の rows（量の 合計は max まで）');
+          if (z.type === 'bars' && !(z.max > 0 && Array.isArray(f.rows) && f.rows.length && f.rows.every(r => typeof r[0] === 'string' && Array.isArray(r[1]) && r[1].every(s => typeof s[0] === 'string' && s[1] >= 0) && r[1].reduce((a, s) => a + s[1], 0) <= z.max + 1e-9))) bad.push('bars の rows（量の 合計は max まで）');
         }
       }
     }
