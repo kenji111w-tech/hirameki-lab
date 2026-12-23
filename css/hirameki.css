@@ -240,3 +240,52 @@ svg.tile { width: 100%; height: 100%; display: block; }
 .viz-grid i { aspect-ratio: 1; border-radius: 4px; background: #8CC8FF; transition: opacity .7s ease, transform .7s ease; }
 .viz-grid i.k { background: #FF8A00; box-shadow: 0 0 0 2px var(--ink); } .viz-grid i.off { opacity: .08; transform: scale(.5); }
 @media (prefers-reduced-motion: reduce) { .viz-bar, .viz-bar i, .viz-grid i, .viz-row, .more-table td, .more-table th { transition: none; } .more-steps li.now { animation: none; } }
+/* くわしく：scene（部品を 位置で 置く 図）・tiles（図形の ます） */
+.viz-scene { position: relative; width: 100%; max-width: 440px; margin: 6px auto 0; container-type: inline-size; }
+.viz-scene > i.sc { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; font-style: normal; font-weight: 800; line-height: 1.05; white-space: nowrap; overflow: hidden; color: var(--ink, #18213A);
+  transition: left .7s ease, top .7s ease, width .7s ease, height .7s ease, transform .7s ease, opacity .5s ease, background-color .4s, box-shadow .4s; }
+.viz-scene > i.off { opacity: 0; }
+.sc.box { background: #fff; border: 2px solid var(--ink, #18213A); border-radius: 7px; }
+.sc.box.q { background: #FFF6D6; color: #B88F0C; border-style: dashed; }
+.sc.box.ans { background: #FFB84D; }
+.sc.box.hl { box-shadow: 0 0 0 3px #FF8A00; background: #FFE58A; }
+.sc.box.ca { background: #FFD9A8; } .sc.box.cb { background: #CFE8FF; }
+.sc.box.ans.ca, .sc.box.ans.cb { background: #FFB84D; }
+.sc.dif { background: #EEF4FB; border-radius: 999px; color: #2B5C9E; }
+.sc.dif.d2 { background: #F3EBFF; color: #6A3FB5; }
+.sc.dif.new { background: #FFE58A; color: #6E5200; }
+.sc.txt { color: #3A4660; font-weight: 800; }
+.sc.txt.k { color: #C0392B; }
+/* 天びん */
+.sc.post { background: #6B7A99; border-radius: 3px; }
+.sc.base { background: #6B7A99; border-radius: 6px 6px 2px 2px; }
+.sc.beam { background: #18213A; border-radius: 4px; }
+.sc.pan { border: 2px solid #18213A; border-top: none; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: rgba(191,224,255,.45); }
+.sc.coin { background: #FFD34D; border: 2px solid #8A6A00; border-radius: 50%; color: #4A3800; }
+.sc.coin.cand { background: #FFB84D; box-shadow: 0 0 0 3px rgba(255,138,0,.45); }
+.sc.coin.ok { background: #E3E8EF; border-color: #9AA6B8; color: #6B7A99; }
+.sc.coin.fake { background: #FF6B5A; border-color: #8E1F12; color: #fff; box-shadow: 0 0 0 3px rgba(255,107,90,.4); }
+.sc.coin.w { border-radius: 6px; background: #D6DEE9; border-color: #4D5B78; }
+.sc.coin.item { border-radius: 6px; background: #A8E0B5; border-color: #2E7D46; }
+.sc.res { background: #FFF6D6; border-radius: 8px; color: #6E5200; }
+/* 川わたり */
+.sc.bank { background: #BFE6A8; border-radius: 6px; }
+.sc.river { background: #9FD3FF; border-radius: 4px; }
+.sc.boat { background: #B8864B; border-radius: 4px 4px 40% 40%; }
+.sc.who { background: #fff; border: 2px solid #18213A; border-radius: 7px; }
+.sc.who.k { background: #FFE58A; }
+.sc.who.bad { background: #FF6B5A; color: #fff; }
+/* サイコロ・展開図 */
+.sc.face { background: #fff; border: 2px solid #18213A; border-radius: 4px; }
+.sc.face.top { background: #FFE58A; }
+.sc.face.p0 { background: #FFB84D; } .sc.face.p1 { background: #8CC8FF; } .sc.face.p2 { background: #A8E0B5; }
+.sc.face.base { background: #D6DEE9; }
+.sc.cell { border: 1px dashed #B7C3D4; }
+.sc.arrow { color: #C0392B; }
+.viz-tiles { display: grid; gap: 6px; max-width: 330px; margin: 6px auto 0; }
+.viz-tiles > b { position: relative; display: block; border: 2px solid var(--line, #D5DDE8); border-radius: 8px; background: #fff; padding: 2px; transition: box-shadow .4s, opacity .4s, background-color .4s; }
+.viz-tiles > b.k { box-shadow: 0 0 0 3px #FF8A00; background: #FFF6D6; }
+.viz-tiles > b.dim { opacity: .35; }
+.viz-tiles svg.vt { display: block; width: 100%; height: auto; }
+.viz-tiles em { position: absolute; left: 0; right: 0; bottom: -2px; font-style: normal; font-size: 11px; font-weight: 900; text-align: center; color: #6E5200; background: rgba(255,246,214,.9); border-radius: 0 0 6px 6px; line-height: 1.4; white-space: nowrap; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .viz-scene > i.sc, .viz-tiles > b { transition: none; } }

@@ -410,8 +410,8 @@
   /* ---------- 部品：手順を 実際に 動かして、手順の 文と 図を 作る（まちがった 手順なら 例外 → verify.js で NG） ---------- */
   var MARU = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮';
   /* 水の はかり分け：jug([容量…], ['f1'（1番を くむ）, 'e0'（0番を すてる）, 'p10'（1番から 0番へ 入るだけ 移す）…], [バケツの番号, ほしい L], カギ) */
-  function jug(caps, ops, goal, idea) {
-    var v = caps.map(function () { return 0; }), steps = [], frames = [];
+  function jug(caps, ops, goal, idea, init) {
+    var v = init ? init.slice() : caps.map(function () { return 0; }), steps = [], frames = [];
     function frame(label) { return { label: label, rows: caps.map(function (c, i) { return [c + 'L の バケツ：' + v[i] + 'L', [[v[i] ? v[i] + 'L' : '', v[i], 1], [v[i] ? '' : 'から', c - v[i], 0]]]; }) }; }
     ops.forEach(function (op, k) {
       var a = +op[1], b = +op[2], t;
@@ -824,5 +824,5 @@
     ],
     table: [['7 の ある 組', 'もう 片方'], ['7・1・6', '2・3・4・5'], ['7・2・5', '1・3・4・6'], ['7・3・4', '1・2・5・6'], ['7・1・2・4', '3・5・6']]
   };
-  g.HIRAMEKI = g.HIRAMEKI || {}; g.HIRAMEKI.more = M;
+  g.HIRAMEKI = g.HIRAMEKI || {}; g.HIRAMEKI.more = M; g.HIRAMEKI.explainJug = jug;
 })(typeof window !== 'undefined' ? window : globalThis);

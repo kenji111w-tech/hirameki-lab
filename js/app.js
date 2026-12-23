@@ -396,6 +396,12 @@
   function vizHTML(z, f) {
     var fr = z.frames[f], o = '<p class="viz-label">' + esc(fr.label || '') + '</p>';
     if (z.type === 'grid') { o += '<div class="viz-grid">'; for (var i = 0; i < 100; i++) o += '<i class="' + (i < fr.key ? 'k' : '') + (i >= fr.n ? ' off' : '') + '"></i>'; return o + '</div>'; }
+    if (z.type === 'scene') return o + sceneHTML(z, f);
+    if (z.type === 'tiles') { /* 図形の ます：cells（null＝？）・hl（強調する ますの 番号）・cols */
+      o += '<div class="viz-tiles" style="grid-template-columns:repeat(' + (fr.cols || 3) + ',1fr)">';
+      fr.cells.forEach(function (t, i) { o += '<b class="' + (fr.hl && fr.hl.indexOf(i) >= 0 ? 'k' : '') + (fr.dim && fr.dim.indexOf(i) >= 0 ? ' dim' : '') + '" data-t="' + esc(JSON.stringify(t)) + '">' + window.HL.tileSVG(t, 'vt') + (fr.tags && fr.tags[i] ? '<em>' + esc(fr.tags[i]) + '</em>' : '') + '</b>'; });
+      return o + '</div>';
+    }
     var rows = 0; z.frames.forEach(function (x) { rows = Math.max(rows, x.rows.length); });
     for (var r = 0; r < rows; r++) {
       var row = fr.rows[r], segs = 0; z.frames.forEach(function (x) { if (x.rows[r]) segs = Math.max(segs, x.rows[r][1].length); });
@@ -405,6 +411,19 @@
       o += '</div></div>';
     }
     return o;
+  }
+  /* scene：部品（コイン・皿・岸・ボート・数の 箱・サイコロの 面…）を 位置で 置く 図。どの こまも 同じ 部品（keys の 順）を 持ち、
+     ない 部品は 近くの こまの 位置で 消える（off）。こまが 変わると 位置・大きさ・かたむき・色が transition で 動く */
+  function sceneKeys(z) { if (z._keys) return z._keys; var ks = [], seen = {}; z.frames.forEach(function (fr) { Object.keys(fr.items).forEach(function (k) { if (!seen[k]) { seen[k] = 1; ks.push(k); } }); }); return (z._keys = ks); }
+  function sceneHTML(z, f) {
+    var W = z.box[0], H = z.box[1], o = '<div class="viz-scene" style="aspect-ratio:' + W + '/' + H + '">';
+    sceneKeys(z).forEach(function (k) {
+      var it = z.frames[f].items[k], off = !it;
+      if (off) for (var d = 1; d < z.frames.length && !it; d++) it = (z.frames[f - d] && z.frames[f - d].items[k]) || (z.frames[f + d] && z.frames[f + d].items[k]);
+      var fs = it[7] || Math.min(it[3] * 0.62, 7);
+      o += '<i class="sc ' + (it[5] || '') + (off ? ' off' : '') + '" style="left:' + (it[0] / W * 100).toFixed(2) + '%;top:' + (it[1] / H * 100).toFixed(2) + '%;width:' + (it[2] / W * 100).toFixed(2) + '%;height:' + (it[3] / H * 100).toFixed(2) + '%;font-size:' + (fs / W * 100).toFixed(2) + 'cqw;transform:rotate(' + (it[6] || 0) + 'deg)">' + esc(it[4] == null ? '' : String(it[4])) + '</i>';
+    });
+    return o + '</div>';
   }
   function moreHTML(m) {
     var o = '';
@@ -426,8 +445,10 @@
       var f = m.viz.at ? m.viz.at[i] : Math.min(i, m.viz.frames.length - 1), box = body.querySelector('.more-viz'), tmp = el('div', '', vizHTML(m.viz, f));
       if (!box.firstChild) box.innerHTML = tmp.innerHTML;
       else { /* 同じ 形の まま、ことば・幅・クラスだけ 入れかえる（CSS の transition で 動く） */
-        var A = box.querySelectorAll('.viz-label, .viz-row, .viz-row > span, .viz-bar, .viz-bar i, .viz-grid i'), B = tmp.querySelectorAll('.viz-label, .viz-row, .viz-row > span, .viz-bar, .viz-bar i, .viz-grid i');
-        [].forEach.call(A, function (a, k) { var b = B[k]; a.className = b.className; if (b.getAttribute('style') != null) a.setAttribute('style', b.getAttribute('style')); if (!b.children.length && a.textContent !== b.textContent) a.textContent = b.textContent; });
+        var SEL = '.viz-label, .viz-row, .viz-row > span, .viz-bar, .viz-bar i, .viz-grid i, .viz-scene > i, .viz-tiles > b', A = box.querySelectorAll(SEL), B = tmp.querySelectorAll(SEL);
+        [].forEach.call(A, function (a, k) { var b = B[k]; if (!b) return; a.className = b.className; if (b.getAttribute('style') != null) a.setAttribute('style', b.getAttribute('style'));
+          if (b.dataset.t != null) { if (a.dataset.t !== b.dataset.t) { a.dataset.t = b.dataset.t; a.innerHTML = b.innerHTML; } else if (a.innerHTML !== b.innerHTML) a.innerHTML = b.innerHTML; }
+          else if (!b.children.length && a.textContent !== b.textContent) a.textContent = b.textContent; });
       }
       box.dataset.frame = f;
     }
