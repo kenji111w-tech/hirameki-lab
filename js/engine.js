@@ -345,6 +345,20 @@
     for (var k = 0; k <= 8; k++) if (can(all, k)) return k;
     return -1;
   };
+  /* 線分の 集まり（[x1,y1,x2,y2]…。同じ 直線の上に 2本 置かない）の 中に ある 三角形の 数。
+   * 3本の 線分が たがいに 交わり、3つの 交点が 全部 ちがえば 三角形 1つ。 */
+  H.triCount = function (L) {
+    function P(a, b) {
+      var d = (a[0] - a[2]) * (b[1] - b[3]) - (a[1] - a[3]) * (b[0] - b[2]); if (Math.abs(d) < 1e-9) return null;
+      var t = ((a[0] - b[0]) * (b[1] - b[3]) - (a[1] - b[1]) * (b[0] - b[2])) / d, u = ((a[0] - b[0]) * (a[1] - a[3]) - (a[1] - b[1]) * (a[0] - a[2])) / d;
+      if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+      return [a[0] + t * (a[2] - a[0]), a[1] + t * (a[3] - a[1])];
+    }
+    function eq(p, q) { return Math.abs(p[0] - q[0]) < 1e-6 && Math.abs(p[1] - q[1]) < 1e-6; }
+    var c = 0;
+    for (var i = 0; i < L.length; i++) for (var j = i + 1; j < L.length; j++) for (var k = j + 1; k < L.length; k++) { var a = P(L[i], L[j]), b = P(L[j], L[k]), d = P(L[i], L[k]); if (a && b && d && !eq(a, b) && !eq(b, d) && !eq(a, d)) c++; }
+    return c;
+  };
   H.range = function (a, b) { var o = []; for (var i = a; i <= b; i++) o.push(i); return o; };
 
   root.HL = H;

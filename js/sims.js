@@ -20,6 +20,7 @@
     S08: { kind: 'jugs', caps: [7, 4], init: [0, 0], tap: true, goal: [0, 5] },
     S63: { kind: 'jugs', caps: [5, 7], init: [0, 0], tap: true, goal: [-1, 4] },
     S65: { kind: 'jugs', caps: [7, 10], init: [0, 0], tap: true, goal: [-1, 9] },
+    S70: { kind: 'jugs', caps: [4, 7], init: [0, 0], tap: true, goal: [-1, 6] },
     S12: { kind: 'jugs', caps: [6, 9], init: [0, 0], tap: true },
     S09: { kind: 'jugs', caps: [10, 7, 3], init: [10, 0, 0], tap: false, goal2: 5 },
     S57: { kind: 'jugs', caps: [9, 5, 2], init: [9, 0, 0], tap: false, goal: [0, 8] }
