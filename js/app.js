@@ -1,0 +1,397 @@
+/* キュッポのひらめきラボ：画面と進行（問題は js/puzzles/*.js、部品は js/engine.js）
+ * 記録：localStorage['hirameki.v1']（hirameki. で始まるキーだけを使う） */
+(function () {
+  'use strict';
+  var H = window.HL, ALL = window.HIRAMEKI.puzzles, KD = window.KyuDaily, SND = window.HiramekiSound;
+  var KEY = 'hirameki.v1', GAME = 'キュッポのひらめきラボ';
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  var CATS = [
+    { id: 'seq', name: '数のならび', short: '数', desc: '次に来る数・仲間はずれの数' },
+    { id: 'matrix', name: '図形のきまり', short: '図形', desc: '3×3 の？に入る図・図のならび' },
+    { id: 'logic', name: '論理パズル', short: '論理', desc: 'うそつき・順番当て・条件から推理' },
+    { id: 'scale', name: '天びん・計量', short: '天びん', desc: 'ニセ金さがし・水のはかり分け' },
+    { id: 'move', name: '移動・手数', short: '移動', desc: '川わたり・入れかえ・最少の手数' },
+    { id: 'lateral', name: 'ひらめき', short: 'ひらめき', desc: '思いこみを はずすと 解ける' },
+    { id: 'math', name: '数理パズル', short: '数理', desc: '小さな算数で あっと おどろく' },
+    { id: 'fermi', name: '概算', short: '概算', desc: 'だいたい どのくらい？を「けた」で当てる' }
+  ];
+  var CAT = {}; CATS.forEach(function (c) { CAT[c.id] = c; c.list = []; });
+  var BY_ID = {};
+  ALL.forEach(function (p) { BY_ID[p.id] = p; });
+  [1, 2, 3].forEach(function (d) { ALL.forEach(function (p) { if (p.diff === d && CAT[p.cat]) CAT[p.cat].list.push(p); }); });
+  CATS.forEach(function (c) { c.list.forEach(function (p, i) { p._no = i + 1; }); });
+
+  /* ---------- 記録 ---------- */
+  function blank() { return { v: 1, settings: { se: true }, solved: {}, seen: {}, daily: null, streak: { last: '', n: 0, best: 0 }, tutorial: false }; }
+  function load() {
+    var s = blank();
+    try {
+      var r = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (r && typeof r === 'object' && !Array.isArray(r)) {
+        if (r.settings && typeof r.settings === 'object') s.settings.se = r.settings.se !== false;
+        if (r.solved && typeof r.solved === 'object' && !Array.isArray(r.solved)) Object.keys(r.solved).forEach(function (id) {
+          var o = r.solved[id]; if (!BY_ID[id] || !o || typeof o !== 'object') return;
+          var st = Math.max(1, Math.min(3, o.stars | 0)); s.solved[id] = { stars: st, ms: Math.max(0, +o.ms || 0), date: typeof o.date === 'string' ? o.date.slice(0, 10) : '' };
+        });
+        if (r.seen && typeof r.seen === 'object' && !Array.isArray(r.seen)) Object.keys(r.seen).forEach(function (id) { if (BY_ID[id]) s.seen[id] = 1; });
+        var d = r.daily;
+        if (d && typeof d === 'object' && typeof d.date === 'string' && BY_ID[d.id]) s.daily = { date: d.date.slice(0, 10), id: d.id, hints: Math.max(0, Math.min(2, d.hints | 0)), miss: Math.max(0, Math.min(9, d.miss | 0)), bad: Array.isArray(d.bad) ? d.bad.filter(function (x) { return typeof x === 'number'; }).slice(0, 9) : [], done: !!d.done, ok: !!d.ok, stars: Math.max(0, Math.min(3, d.stars | 0)), ms: Math.max(0, +d.ms || 0) };
+        var k = r.streak;
+        if (k && typeof k === 'object') s.streak = { last: typeof k.last === 'string' ? k.last.slice(0, 10) : '', n: Math.max(0, k.n | 0), best: Math.max(0, k.best | 0) };
+        s.tutorial = !!r.tutorial;
+      }
+    } catch (e) {}
+    return s;
+  }
+  var store = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+  function totalStars(list) { return (list || ALL).reduce(function (a, p) { return a + (store.solved[p.id] ? store.solved[p.id].stars : 0); }, 0); }
+  function cleared(list) { return (list || ALL).filter(function (p) { return store.solved[p.id]; }).length; }
+  function isOpen(cat, i) { return i < cleared(cat.list) + 3 || !!store.solved[cat.list[i].id]; }
+
+  /* ---------- 問題の見せ方 ---------- */
+  function fmtNum(v) {
+    function r(x) { return String(Math.round(x * 100) / 100); }
+    if (v >= 1e8) return r(v / 1e8) + '億'; if (v >= 1e4) return r(v / 1e4) + '万'; return Number(r(v)).toLocaleString('ja-JP');
+  }
+  function figHTML(f) {
+    var o = '', x, y;
+    if (!f) return '';
+    if (f.grid) { var w = f.grid[0], h = f.grid[1], u = 40; o = '<svg class="fig" viewBox="-4 -4 ' + (w * u + 8) + ' ' + (h * u + 8) + '"><rect x="0" y="0" width="' + w * u + '" height="' + h * u + '" fill="#fff"/>'; for (x = 0; x <= w; x++) o += '<line x1="' + x * u + '" y1="0" x2="' + x * u + '" y2="' + h * u + '" stroke="#18213A" stroke-width="3" stroke-linecap="round"/>'; for (y = 0; y <= h; y++) o += '<line x1="0" y1="' + y * u + '" x2="' + w * u + '" y2="' + y * u + '" stroke="#18213A" stroke-width="3" stroke-linecap="round"/>'; return o + '</svg>'; }
+    if (f.slide) { o = '<svg class="fig" viewBox="-4 -4 188 128">'; for (y = 0; y < 2; y++) for (x = 0; x < 3; x++) { var star = x === 0 && y === 0, emp = x === 2 && y === 1; o += '<rect x="' + (x * 60 + 3) + '" y="' + (y * 60 + 3) + '" width="54" height="54" rx="9" fill="' + (emp ? 'none' : star ? '#FFE58A' : '#fff') + '" stroke="' + (emp ? '#C9D2DE' : '#18213A') + '" stroke-width="3"' + (emp ? ' stroke-dasharray="5 6"' : '') + '/>'; if (star) o += '<text x="30" y="43" text-anchor="middle" font-size="34" fill="#18213A">★</text>'; } return o + '</svg>'; }
+    if (f.tri6) { var P = [[100, 18], [182, 160], [18, 160], [141, 89], [100, 160], [59, 89]]; o = '<svg class="fig" viewBox="0 0 200 180"><polygon points="100,18 182,160 18,160" fill="none" stroke="#18213A" stroke-width="3"/>'; P.forEach(function (p, i) { o += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="16" fill="' + (i < 3 ? '#FFE58A' : '#fff') + '" stroke="#18213A" stroke-width="3"/>'; }); return o + '</svg>'; }
+    return '';
+  }
+  /* 問題 → 画面に出す形 {q, fig, type, choices[{html,tile}], cols, answer, unit, items} */
+  function view(p) {
+    var v = { q: p.q || '', fig: figHTML(p.fig), type: p.type, unit: p.unit || '' }, m;
+    if (p.kind === 'seq') {
+      var t = H.seq(p.rule, p.show);
+      v.q = '？に 入る数は？'; v.fig = '<div class="seq-row">' + t.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '<span class="qm">？</span></div>'; v.answer = p.answer;
+    } else if (p.kind === 'oddnum') {
+      v.q = '1つだけ 仲間はずれの数が あります。どれ？'; v.type = 'choice'; v.choices = p.nums.map(function (n) { return { html: String(n) }; }); v.cols = 5; v.answer = p.answer;
+    } else if (p.kind === 'matrix') {
+      m = H.matrix(p); v.q = '「？」に 入る図は どれ？（横にも たてにも きまりが あります）';
+      v.fig = '<div class="mx">' + m.cells.map(function (c) { return '<div class="cell' + (c ? '' : ' qm') + '">' + H.tileSVG(c) + '</div>'; }).join('') + '</div>';
+      v.type = 'choice'; v.choices = m.choices.map(function (c) { return { tile: c }; }); v.cols = 3; v.answer = m.answer;
+    } else if (p.kind === 'figseq') {
+      m = H.figseq(p); v.q = '左から順に ならんでいます。「？」に 入る図は どれ？';
+      v.fig = '<div class="fs">' + m.tiles.concat([null]).map(function (c) { return '<div class="cell' + (c ? '' : ' qm') + '">' + H.tileSVG(c) + '</div>'; }).join('') + '</div>';
+      v.type = 'choice'; v.choices = m.choices.map(function (c) { return { tile: c }; }); v.cols = 4; v.answer = m.answer;
+    } else if (p.kind === 'oddfig') {
+      v.q = '1つだけ 仲間はずれの図が あります。どれ？'; v.type = 'choice'; v.choices = p.tiles.map(function (c) { return { tile: c }; }); v.cols = p.tiles.length > 5 ? 4 : 5; v.answer = p.answer;
+    } else if (p.kind === 'fermi') {
+      v.type = 'choice'; v.fermi = true; v.choices = p.choices.map(function (c, i) { return { html: p.labels ? p.labels[i] : '約 ' + fmtNum(c) + ' ' + p.unit }; }); v.cols = 1; v.answer = p.answer;
+    } else if (p.type === 'choice') {
+      v.choices = p.choices.map(function (c) { return { html: esc(c) }; }); v.answer = p.answer;
+      var mx = Math.max.apply(null, p.choices.map(function (c) { return c.length; }));
+      v.cols = mx <= 3 ? Math.min(p.choices.length, 4) : mx <= 7 ? 2 : 1; if (p.choices.length === 7) v.cols = 4; if (p.choices.length === 5 && mx <= 3) v.cols = 5;
+    } else if (p.type === 'order') { v.items = p.items; v.answer = p.answer; }
+    else { v.answer = p.answer; }
+    return v;
+  }
+  function answerHTML(p, v) {
+    if (v.type === 'choice') { var c = v.choices[v.answer]; return c.tile ? H.tileSVG(c.tile) : c.html; }
+    if (v.type === 'order') return v.answer.map(function (i) { return esc(v.items[i]); }).join(' → ');
+    return esc(p.digits ? ('000000' + v.answer).slice(-p.digits) : v.answer) + (v.unit ? ' ' + esc(v.unit) : '');
+  }
+
+  /* ---------- 画面の切りかえ ---------- */
+  var SCREENS = ['scr-title', 'scr-chapters', 'scr-list', 'scr-play', 'scr-result', 'scr-records'];
+  function show(id) { SCREENS.forEach(function (s) { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
+  var toastT = 0;
+  function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, 1800); }
+  function starsHTML(n, max) { return '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat((max || 3) - n); }
+  function timeStr(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+  /* ---------- タイトル ---------- */
+  function dailyId(date) { var pool = ALL.map(function (p) { return p.id; }).sort(); return pool[KD.hash('hirameki-daily-' + date) % pool.length]; }
+  function todayDaily() { return store.daily && store.daily.date === KD.jstDate() ? store.daily : null; }
+  function drawHero() {
+    var c = $('hero-cv'), g = c.getContext('2d'), W = c.width, Hh = c.height;
+    g.clearRect(0, 0, W, Hh);
+    // 電球
+    g.save(); g.translate(400, 108);
+    g.strokeStyle = '#F5C21B'; g.lineWidth = 7; g.lineCap = 'round';
+    for (var i = 0; i < 7; i++) { var a = -Math.PI + i * Math.PI / 6; g.beginPath(); g.moveTo(Math.cos(a) * 84, Math.sin(a) * 84); g.lineTo(Math.cos(a) * 104, Math.sin(a) * 104); g.stroke(); }
+    g.fillStyle = '#FFE58A'; g.strokeStyle = '#18213A'; g.lineWidth = 6; g.lineJoin = 'round';
+    g.beginPath(); g.arc(0, 0, 62, Math.PI * 0.75, Math.PI * 0.25); g.lineTo(26, 78); g.lineTo(-26, 78); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); if (g.roundRect) g.roundRect(-26, 78, 52, 34, 8); else g.rect(-26, 78, 52, 34); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-26, 95); g.lineTo(26, 95); g.stroke();
+    g.fillStyle = '#18213A'; g.font = '900 64px sans-serif'; g.textAlign = 'center'; g.fillText('!', 0, 26);
+    g.restore();
+    // ？たち
+    g.fillStyle = '#C9D2DE'; g.font = '900 54px sans-serif'; g.textAlign = 'center';
+    g.fillText('?', 56, 86); g.font = '900 36px sans-serif'; g.fillText('?', 286, 60); g.fillText('?', 520, 230);
+    KD.drawMark(g, 96, 96, 190);
+  }
+  function renderTitle() {
+    $('stage-sub').textContent = cleared() + ' / ' + ALL.length + ' 問・★ ' + totalStars();
+    var d = todayDaily();
+    $('daily-sub').textContent = d && d.done ? (d.ok ? 'せいかい ' + '★'.repeat(d.stars) + '・また あした' : 'ざんねん・また あした') : d ? 'とちゅう・1日1回' : 'まだ・1日1回';
+    $('btn-sound').textContent = store.settings.se ? '音 オン' : '音 オフ'; $('btn-sound').setAttribute('aria-pressed', store.settings.se ? 'true' : 'false');
+    SND.setMuted(!store.settings.se);
+    drawHero();
+  }
+  function goTitle() { renderTitle(); show('scr-title'); }
+
+  /* ---------- 分野・一覧 ---------- */
+  var ICON = {
+    seq: '<text x="50" y="66" text-anchor="middle" font-size="40" font-weight="900" fill="#18213A">1 2 ?</text>',
+    matrix: H.tileInner({ s: 1, n: 3, f: 1 }),
+    logic: '<circle cx="38" cy="50" r="26" fill="none" stroke="#18213A" stroke-width="6"/><circle cx="62" cy="50" r="26" fill="#FFE58A" fill-opacity=".8" stroke="#18213A" stroke-width="6"/>',
+    scale: '<path d="M50 22v56M26 80h48M18 36h64" stroke="#18213A" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M6 58 18 36 30 58Z M70 58 82 36 94 58Z" fill="#FFE58A" stroke="#18213A" stroke-width="5" stroke-linejoin="round"/>',
+    move: '<path d="M12 66q12-12 24 0t24 0 24 0" stroke="#8FA3C7" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M22 50h56l-10 16H32Z" fill="#FFE58A" stroke="#18213A" stroke-width="5" stroke-linejoin="round"/><path d="M50 50V20l20 14-20 8" fill="#fff" stroke="#18213A" stroke-width="5" stroke-linejoin="round"/>',
+    lateral: '<path d="M50 14a26 26 0 0 1 14 48v12H36V62a26 26 0 0 1 14-48Z" fill="#FFE58A" stroke="#18213A" stroke-width="6" stroke-linejoin="round"/><path d="M38 84h24" stroke="#18213A" stroke-width="6" stroke-linecap="round"/>',
+    math: '<path d="M22 32h22M33 21v22M58 26l18 18M76 26 58 44M22 68h22M58 62h20M58 76h20" stroke="#18213A" stroke-width="7" stroke-linecap="round"/>',
+    fermi: '<text x="50" y="64" text-anchor="middle" font-size="46" font-weight="900" fill="#18213A">≒</text><circle cx="50" cy="50" r="38" fill="none" stroke="#8FA3C7" stroke-width="5" stroke-dasharray="6 8"/>'
+  };
+  function renderChapters() {
+    $('ch-stars').textContent = '★ ' + totalStars();
+    var box = $('ch-list'); box.innerHTML = '';
+    CATS.forEach(function (c) {
+      var n = cleared(c.list), b = el('button', 'btn ch');
+      b.innerHTML = '<span class="ico"><svg viewBox="0 0 100 100">' + ICON[c.id] + '</svg></span><span><b>' + c.name + '</b><span class="desc">' + c.desc + '</span></span><span class="prog">' + n + ' / ' + c.list.length + '<small>★ ' + totalStars(c.list) + '</small></span><span class="bar"><i style="width:' + (100 * n / c.list.length) + '%"></i></span>';
+      b.dataset.cat = c.id;
+      b.onclick = function () { SND.tap(); openList(c.id); };
+      box.appendChild(b);
+    });
+  }
+  var curCat = 'seq';
+  function openList(cid) {
+    curCat = cid; var c = CAT[cid];
+    $('list-title').textContent = c.name; $('list-stars').textContent = '★ ' + totalStars(c.list) + ' / ' + c.list.length * 3;
+    $('list-lead').textContent = c.desc;
+    var g = $('q-grid'); g.innerHTML = ''; var last = 0;
+    c.list.forEach(function (p, i) {
+      if (p.diff !== last) { last = p.diff; g.appendChild(el('div', 'diff-sep', ['', 'やさしい', 'ふつう', 'むずかしい'][p.diff] + ' ' + '★'.repeat(p.diff))); }
+      var s = store.solved[p.id], open = isOpen(c, i), b = el('button', 'btn q-cell' + (s ? ' done' : '') + (open ? '' : ' lock'));
+      b.innerHTML = (i + 1) + '<small>' + (s ? starsHTML(s.stars) : open ? '・・・' : 'まだ') + '</small>';
+      b.dataset.id = p.id; b.disabled = !open; b.setAttribute('aria-label', c.name + ' ' + (i + 1) + (s ? ' クリア ほし' + s.stars : ''));
+      b.onclick = function () { SND.tap(); startPuzzle(p, 'stage'); };
+      g.appendChild(b);
+    });
+    show('scr-list');
+  }
+
+  /* ---------- 問題を 解く ---------- */
+  var cur = null, timer = 0;
+  function elapsed() { return cur ? cur.acc + (cur.t0 ? Date.now() - cur.t0 : 0) : 0; }
+  function tick() { if (cur) $('p-time').textContent = timeStr(elapsed()); }
+  document.addEventListener('visibilitychange', function () { if (!cur || cur.done) return; if (document.hidden) { cur.acc = elapsed(); cur.t0 = 0; } else cur.t0 = Date.now(); });
+  function startPuzzle(p, mode) {
+    var v = view(p), c = CAT[p.cat];
+    cur = { p: p, v: v, mode: mode, hints: 0, miss: 0, bad: [], sel: null, num: '', order: [], acc: 0, t0: Date.now(), done: false };
+    if (mode === 'daily') { var d = todayDaily(); if (d && d.id === p.id) { cur.hints = d.hints; cur.miss = d.miss; cur.bad = d.bad.slice(); cur.acc = d.ms; } }
+    cur.maxMiss = v.fermi ? 1 : v.type === 'choice' ? Math.min(3, v.choices.length - 1) : 3;
+    $('p-name').textContent = (mode === 'daily' ? '今日の1問・' : '') + c.short + ' ' + p._no;
+    $('p-diff').textContent = '★'.repeat(p.diff) + '☆'.repeat(3 - p.diff);
+    $('p-title').textContent = p.title; $('p-q').textContent = v.q; $('p-fig').innerHTML = v.fig;
+    $('p-msg').textContent = ''; $('btn-giveup').hidden = true; $('btn-hint').hidden = false;
+    renderHints(); renderAnswer(); updateBar();
+    show('scr-play'); $('p-body').scrollTop = 0;
+    clearInterval(timer); timer = setInterval(tick, 500); tick();
+    if (!store.seen[p.id]) { store.seen[p.id] = 1; }
+    if (mode === 'daily') saveDailyProgress();
+    save();
+  }
+  function saveDailyProgress() { store.daily = { date: KD.jstDate(), id: cur.p.id, hints: cur.hints, miss: cur.miss, bad: cur.bad.slice(), done: false, ok: false, stars: 0, ms: Math.round(elapsed()) }; save(); }
+  function renderHints() {
+    var box = $('p-hints'); box.innerHTML = '';
+    for (var i = 0; i < cur.hints; i++) box.appendChild(el('div', 'hint', '<b>ヒント' + (i + 1) + '</b>' + esc(cur.p.hints[i])));
+    var left = cur.p.hints.length - cur.hints;
+    $('hint-left').textContent = left > 0 ? 'あと ' + left + 'つ' : 'もう ない'; $('btn-hint').disabled = left <= 0;
+  }
+  function updateBar() {
+    var ok = cur.v.type === 'choice' ? cur.sel != null : cur.v.type === 'order' ? cur.order.length === cur.v.items.length : cur.num.length > 0;
+    $('btn-answer').disabled = !ok;
+  }
+  function renderAnswer() {
+    var box = $('p-ans'), v = cur.v; box.innerHTML = '';
+    if (v.type === 'choice') {
+      var g = el('div', 'choices cols' + (v.cols || 1));
+      v.choices.forEach(function (c, i) {
+        var b = el('button', 'btn choice' + (c.tile ? ' tilec' : '') + (cur.bad.indexOf(i) >= 0 ? ' bad' : '') + (cur.sel === i ? ' sel' : ''), c.tile ? H.tileSVG(c.tile) : c.html);
+        b.dataset.i = i; b.disabled = cur.bad.indexOf(i) >= 0; b.setAttribute('aria-label', 'えらぶ ' + (i + 1));
+        b.onclick = function () { cur.sel = i; SND.pick(); $('p-msg').textContent = ''; renderAnswer(); updateBar(); };
+        g.appendChild(b);
+      });
+      box.appendChild(g);
+    } else if (v.type === 'order') {
+      box.appendChild(el('div', 'order-lab', 'こたえ（タップで もどす）'));
+      var slots = el('div', 'order-slots'); slots.id = 'order-slots';
+      cur.order.forEach(function (idx, k) { var b = el('button', 'btn chip', '<i>' + (k + 1) + '</i>' + esc(v.items[idx])); b.onclick = function () { cur.order.splice(k, 1); SND.tap(); renderAnswer(); updateBar(); }; slots.appendChild(b); });
+      box.appendChild(slots);
+      var pool = el('div', 'order-pool');
+      v.items.forEach(function (name, idx) { var b = el('button', 'btn chip' + (cur.order.indexOf(idx) >= 0 ? ' used' : ''), esc(name)); b.dataset.i = idx; b.onclick = function () { if (cur.order.indexOf(idx) < 0) { cur.order.push(idx); SND.pick(); $('p-msg').textContent = ''; renderAnswer(); updateBar(); } }; pool.appendChild(b); });
+      box.appendChild(pool);
+    } else {
+      var nb = el('div', 'numbox', '<div class="numdisp" id="numdisp">' + esc(cur.num) + '</div>' + (v.unit ? '<span class="numunit">' + esc(v.unit) + '</span>' : ''));
+      box.appendChild(nb);
+      var kp = el('div', 'keypad');
+      ['1', '2', '3', '4', '5', '⌫', '6', '7', '8', '9', '0', 'C'].forEach(function (k) {
+        var b = el('button', 'btn key', k); b.dataset.k = k; b.setAttribute('aria-label', k === '⌫' ? '1文字 消す' : k === 'C' ? '全部 消す' : k);
+        b.onclick = function () {
+          if (k === 'C') cur.num = ''; else if (k === '⌫') cur.num = cur.num.slice(0, -1); else if (cur.num.length < 6) cur.num = (cur.num === '0' && !cur.p.digits ? '' : cur.num) + k;
+          SND.tap(); $('p-msg').textContent = ''; $('numdisp').textContent = cur.num; updateBar();
+        };
+        kp.appendChild(b);
+      });
+      box.appendChild(kp);
+    }
+  }
+  function useHint() {
+    if (!cur || cur.hints >= cur.p.hints.length) return;
+    cur.hints++; SND.hint(); renderHints();
+    if (cur.mode === 'daily') saveDailyProgress();
+    var hs = $('p-hints'); if (hs.lastChild && hs.lastChild.scrollIntoView) hs.lastChild.scrollIntoView({ block: 'nearest' });
+  }
+  function submit() {
+    if (!cur || cur.done) return;
+    var v = cur.v, ok = false, near = false;
+    if (v.type === 'choice') { if (cur.sel == null) return; ok = cur.sel === v.answer; if (v.fermi && !ok && Math.abs(cur.sel - v.answer) === 1) near = true; }
+    else if (v.type === 'order') { ok = cur.order.length === v.answer.length && cur.order.every(function (x, i) { return x === v.answer[i]; }); }
+    else { if (!cur.num.length) return; ok = parseInt(cur.num, 10) === v.answer && (!cur.p.digits || cur.num.length === cur.p.digits); }
+    if (ok || near) return finish(true, near);
+    cur.miss++;
+    if (v.type === 'choice') { cur.bad.push(cur.sel); cur.sel = null; }
+    if (cur.miss >= cur.maxMiss) return finish(false, false);
+    SND.wrong();
+    $('p-msg').textContent = 'ちがうようです。もう1度 考えてみよう。';
+    var a = $('p-ans'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake');
+    if (v.type === 'choice') renderAnswer(); else if (v.type === 'order') { cur.order = []; renderAnswer(); } else { cur.num = ''; $('numdisp').textContent = ''; }
+    updateBar();
+    if (cur.miss >= 2) $('btn-giveup').hidden = false, $('btn-hint').hidden = cur.hints >= cur.p.hints.length;
+    if (cur.mode === 'daily') saveDailyProgress();
+  }
+  var lastResult = null;
+  function finish(ok, near) {
+    var p = cur.p, ms = Math.round(elapsed()); cur.done = true; clearInterval(timer);
+    var stars = !ok ? 0 : near ? 1 : Math.max(1, 3 - cur.hints - cur.miss);
+    var prev = store.solved[p.id], newBest = false, today = KD.jstDate();
+    if (ok) {
+      if (!prev || stars > prev.stars) { store.solved[p.id] = { stars: stars, ms: ms, date: today }; newBest = !!prev; }
+      else if (ms < prev.ms && stars === prev.stars) prev.ms = ms;
+    }
+    if (cur.mode === 'daily') {
+      store.daily = { date: today, id: p.id, hints: cur.hints, miss: cur.miss, bad: cur.bad.slice(), done: true, ok: ok, stars: stars, ms: ms };
+      var k = store.streak, y = KD.jstDate(Date.now() - 864e5);
+      if (k.last !== today) { k.n = k.last === y ? k.n + 1 : 1; k.last = today; k.best = Math.max(k.best, k.n); }
+    }
+    save();
+    lastResult = { id: p.id, mode: cur.mode, ok: ok, near: near, stars: stars, ms: ms, hints: cur.hints, miss: cur.miss, date: today, newBest: newBest };
+    if (ok) { (near ? SND.near : SND.correct)(); for (var i = 0; i < stars; i++) SND.star(i); } else SND.wrong();
+    showResult(lastResult);
+  }
+  function showResult(r) {
+    var p = BY_ID[r.id], v = view(p), c = CAT[p.cat];
+    $('res-mode').textContent = (r.mode === 'daily' ? '今日の1問 ' + r.date.replace(/-/g, '/') + '・' : '') + c.name + ' ' + p._no + '「' + p.title + '」';
+    var mk = $('res-mark'); mk.textContent = r.ok ? (r.near ? 'おしい！（けたが 1つ ちがい）' : 'せいかい！') : 'ざんねん…'; mk.className = 'res-mark ' + (r.ok ? 'ok' : 'ng'); if (r.near) mk.style.fontSize = '24px'; else mk.style.fontSize = '';
+    $('res-stars').innerHTML = starsHTML(r.stars); $('res-stars').setAttribute('aria-label', 'ほし ' + r.stars);
+    $('res-sub').textContent = 'じかん ' + timeStr(r.ms) + '・ヒント ' + r.hints + '・まちがい ' + r.miss;
+    $('res-ans').innerHTML = answerHTML(p, v);
+    $('res-ex').textContent = p.ex;
+    var md = $('res-model');
+    if (p.kind === 'fermi') {
+      var prod = p.model.reduce(function (a, m) { return a * m[1]; }, 1);
+      md.innerHTML = '<div><span><b>考え方の 一例</b></span></div>' + p.model.map(function (m) { return '<div><span>' + esc(m[0]) + '</span></div>'; }).join('') + '<div><span>→ およそ</span><b>' + fmtNum(Number(prod.toPrecision(2))) + ' ' + esc(p.unit) + '</b></div>' + (p.truth ? '<div><span>実際の値（めやす）</span><b>約 ' + fmtNum(p.truth) + ' ' + esc(p.unit) + '</b></div>' : '');
+      md.hidden = false;
+    } else { md.hidden = true; md.innerHTML = ''; }
+    var nx = r.mode === 'stage' ? nextOf(p) : null;
+    $('btn-next').hidden = !nx; if (nx) $('btn-next').dataset.id = nx.id;
+    $('btn-res-list').textContent = r.mode === 'daily' ? 'タイトルへ' : '一覧へ';
+    $('res-note').textContent = r.mode === 'daily' ? '今日の1問は 1日1回。あしたは 別の問題です。' + (store.streak.n > 1 ? '（' + store.streak.n + '日 つづけて 挑戦中）' : '') : r.ok ? '' : 'この問題は 一覧から もう1度 挑戦できます。';
+    show('scr-result');
+  }
+  function nextOf(p) {
+    var c = CAT[p.cat], i = c.list.indexOf(p), j;
+    for (j = i + 1; j < c.list.length; j++) if (isOpen(c, j) && !store.solved[c.list[j].id]) return c.list[j];
+    for (j = 0; j < i; j++) if (isOpen(c, j) && !store.solved[c.list[j].id]) return c.list[j];
+    return null;
+  }
+  function quit() { if (!cur) return; if (cur.mode === 'daily' && !cur.done) saveDailyProgress(); clearInterval(timer); var m = cur.mode, cat = cur.p.cat; cur = null; if (m === 'daily') goTitle(); else openList(cat); }
+  function openDaily() {
+    var d = todayDaily();
+    if (d && d.done) { lastResult = { id: d.id, mode: 'daily', ok: d.ok, near: false, stars: d.stars, ms: d.ms, hints: d.hints, miss: d.miss, date: d.date, newBest: false }; showResult(lastResult); toast('今日の1問は もう 終わりました'); return; }
+    startPuzzle(BY_ID[d ? d.id : dailyId(KD.jstDate())], 'daily');
+  }
+
+  /* ---------- 結果の画像 ---------- */
+  var THEME = { bg: '#EEF2F7', line: '#DDE4EE', ink: '#18213A', sub: '#4A5672', accent: '#F5C21B', panel: '#FFFFFF' };
+  function saveResultImage() {
+    var r = lastResult; if (!r) return;
+    var p = BY_ID[r.id], c = CAT[p.cat];
+    var cv = KD.card({ game: GAME, mode: r.mode === 'daily' ? '今日の1問' : 'ステージ', date: r.date, score: r.ok ? timeStr(r.ms) : '—', unit: r.ok ? ' でクリア' : ' ざんねん', stars: r.stars, starMax: 3,
+      lines: [c.name + ' ' + p._no + '「' + p.title + '」', 'ヒント ' + r.hints + '・まちがい ' + r.miss, 'ぜんぶで ' + cleared() + ' / ' + ALL.length + ' 問クリア（★ ' + totalStars() + '）'], theme: THEME });
+    return KD.save(cv, 'hirameki-' + r.date + '-' + p.id + '.png', GAME, GAME + ' ' + c.name + ' ' + p._no + ' ' + '★'.repeat(r.stars)).then(function (how) { if (how === 'download') toast('画像を 保存しました'); return how; });
+  }
+  function saveRecordImage() {
+    var lines = CATS.slice(0, 5).map(function (c) { return c.name + '  ' + cleared(c.list) + ' / ' + c.list.length + '  ★' + totalStars(c.list); });
+    var cv = KD.card({ game: GAME, mode: '記録', date: KD.jstDate(), score: cleared(), unit: ' / ' + ALL.length + ' 問', rank: ['★' + totalStars(), 'あつめた ほし'], lines: lines, theme: THEME });
+    return KD.save(cv, 'hirameki-kiroku-' + KD.jstDate() + '.png', GAME, GAME + ' ' + cleared() + '問クリア ★' + totalStars()).then(function (how) { if (how === 'download') toast('画像を 保存しました'); return how; });
+  }
+
+  /* ---------- 記録 ---------- */
+  function renderRecords() {
+    $('rec-stars').textContent = '★ ' + totalStars();
+    $('rec-stats').innerHTML = '<div><b>' + cleared() + '</b><span>クリア（全 ' + ALL.length + ' 問）</span></div><div><b>' + totalStars() + '</b><span>あつめた ★</span></div><div><b>' + store.streak.best + '</b><span>今日の1問 最長 連続日数</span></div>';
+    var box = $('rec-list'); box.innerHTML = '';
+    CATS.forEach(function (c) { box.appendChild(el('div', 'rec-row', '<div>' + c.name + '</div><span>' + cleared(c.list) + ' / ' + c.list.length + '</span><span class="st">★ ' + totalStars(c.list) + '</span>')); });
+    $('btn-reset').textContent = '記録を 消す'; resetArmed = false;
+    show('scr-records');
+  }
+  var resetArmed = false;
+
+  /* ---------- 遊び方 ---------- */
+  var HOWTO = [
+    '<b>じっくり 考える 頭の体操</b>です。時間制限は ありません。<br>問題を 読んで、紙に書いても、だれかと 相談しても OK。',
+    '答え方は 3つ。<br>・<b>えらぶ</b>（えらんでから「こたえる」）<br>・<b>数を入れる</b>（数字ボタン）<br>・<b>順番に ならべる</b>（名前を 順に タップ）',
+    'こまったら <b>ヒント</b>（1問に 2つまで）。<br>ヒントと まちがいが 少ないほど <b>★</b> が 多く もらえます（最大 ★3）。',
+    '答えたあとは <b>かいせつ</b>で なっとく。<br><b>今日の1問</b>は 毎日 かわる 1日1回の 問題です。結果は 画像で 保存できます。'
+  ];
+  var howtoI = 0, howtoThen = null;
+  function howtoRender() { $('howto-page').innerHTML = HOWTO[howtoI]; $('howto-dots').innerHTML = HOWTO.map(function (_, i) { return i === howtoI ? '<b>●</b>' : '●'; }).join(''); $('howto-next').textContent = howtoI === HOWTO.length - 1 ? 'はじめる' : 'つぎへ'; }
+  function openHowto(then) { howtoI = 0; howtoThen = typeof then === 'function' ? then : null; howtoRender(); $('howto').hidden = false; }
+  function closeHowto() { $('howto').hidden = true; if (!store.tutorial) { store.tutorial = true; save(); } var f = howtoThen; howtoThen = null; if (f) f(); }
+  function firstTime(then) { if (store.tutorial) then(); else openHowto(then); }
+
+  /* ---------- ボタン ---------- */
+  $('btn-stage').onclick = function () { SND.tap(); firstTime(function () { renderChapters(); show('scr-chapters'); }); };
+  $('btn-daily').onclick = function () { SND.tap(); firstTime(openDaily); };
+  $('btn-records').onclick = function () { SND.tap(); renderRecords(); };
+  $('btn-howto').onclick = function () { SND.tap(); openHowto(); };
+  $('btn-sound').onclick = function () { store.settings.se = !store.settings.se; save(); renderTitle(); SND.tap(); };
+  $('btn-ch-back').onclick = function () { SND.tap(); goTitle(); };
+  $('btn-list-back').onclick = function () { SND.tap(); renderChapters(); show('scr-chapters'); };
+  $('btn-rec-back').onclick = function () { SND.tap(); goTitle(); };
+  $('btn-quit').onclick = function () { SND.tap(); quit(); };
+  $('btn-hint').onclick = useHint;
+  $('btn-answer').onclick = submit;
+  $('btn-giveup').onclick = function () { if (cur && !cur.done) finish(false, false); };
+  $('btn-next').onclick = function () { SND.tap(); var p = BY_ID[$('btn-next').dataset.id]; if (p) startPuzzle(p, 'stage'); };
+  $('btn-res-list').onclick = function () { SND.tap(); var r = lastResult; cur = null; if (r && r.mode === 'stage') openList(BY_ID[r.id].cat); else goTitle(); };
+  $('btn-save').onclick = function () { SND.tap(); saveResultImage(); };
+  $('btn-rec-save').onclick = function () { SND.tap(); saveRecordImage(); };
+  $('btn-reset').onclick = function () {
+    if (!resetArmed) { resetArmed = true; $('btn-reset').textContent = 'もう1度 押すと 消えます'; return; }
+    var se = store.settings.se; store = blank(); store.settings.se = se; store.tutorial = true; save(); renderRecords(); toast('記録を 消しました');
+  };
+  $('howto-next').onclick = function () { SND.page(); if (howtoI < HOWTO.length - 1) { howtoI++; howtoRender(); } else closeHowto(); };
+  $('howto-skip').onclick = function () { SND.tap(); closeHowto(); };
+
+  /* ---------- キュッポ工房キット（なくても動く） ---------- */
+  var K = window.KyuppoBrand = window.KyuppoBrand || {};
+  function tutorialFromKit() { if ($('howto').hidden) openHowto(); }
+  K.onTutorial = tutorialFromKit;
+  if (/[?&]tutorial=1(&|$)/.test(location.search)) addEventListener('load', function () { setTimeout(function () { if (!K.ready && $('howto').hidden) tutorialFromKit(); }, 0); });
+
+  /* テスト・デバッグ用 */
+  window.Hirameki = {
+    puzzles: ALL, cats: CATS, store: function () { return store; }, view: view, dailyId: dailyId, cur: function () { return cur; }, last: function () { return lastResult; },
+    open: function (id, mode) { startPuzzle(BY_ID[id], mode || 'stage'); }, fmtNum: fmtNum
+  };
+  goTitle();
+})();

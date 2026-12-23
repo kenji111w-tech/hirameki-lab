@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""キュッポのひらめきラボ の テスト（Playwright）。 python3 tests/test_hirameki.py [--no-shots]
+自分で 127.0.0.1 に サーバーを立て、終わったら それだけ 止める。キットは 手元の kenji111w-tech.github.io/kit を使う。"""
+import functools, http.server, json, os, socketserver, subprocess, sys, threading, time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import kyuppo_kit_pw
+kyuppo_kit_pw.install()
+from playwright.sync_api import sync_playwright
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+PARENT = os.path.dirname(REPO)
+NAME = os.path.basename(REPO)
+SHOTS = os.path.join(REPO, "shots")
+TAKE = "--no-shots" not in sys.argv
+KEY = "hirameki.v1"
+results, page_errors = [], []
+
+
+def ok(cond, name, detail=""):
+    results.append((name, bool(cond)))
+    print(("  OK  " if cond else "  NG  ") + name + (("  … " + str(detail)) if detail and not cond else ""), flush=True)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store"); super().end_headers()
+
+
+def start_server():
+    socketserver.TCPServer.allow_reuse_address = True
+    srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=PARENT))
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, "http://127.0.0.1:%d/%s/" % (srv.server_address[1], NAME)
+
+
+SEEN = json.dumps({"tutorial": True})
+def clock(iso):  # 端末の時計を その時刻に（Date.now だけ ずらす）
+    return "(()=>{const t=Date.parse(%s), n=Date.now.bind(Date), off=t-n(); Date.now=()=>n()+off;})();" % json.dumps(iso)
+
+def page(b, base, w=390, h=844, storage=SEEN, init=None, query="", kit=True):
+    ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, has_touch=True, locale="ja-JP", timezone_id="Asia/Tokyo", accept_downloads=True)
+    if not kit:
+        ctx.route(kyuppo_kit_pw.PATTERN, lambda r: r.abort())
+    if storage is not None:
+        ctx.add_init_script("try{ if(!sessionStorage.getItem('__s')){ localStorage.setItem(%s,%s); sessionStorage.setItem('__s','1'); } }catch(e){}" % (json.dumps(KEY), json.dumps(storage)))
+    if init: ctx.add_init_script(init)
+    pg = ctx.new_page()
+    pg.on("pageerror", lambda e: page_errors.append("%s: %s" % (pg.url, e)))
+    def con(m):
+        if m.type == "error" and not (not kit and "kenji111w-tech.github.io/kit" in ((m.location or {}).get("url", ""))): page_errors.append("console: " + m.text)
+    pg.on("console", con)
+    pg.goto(base + query); pg.wait_for_selector("#scr-title:not([hidden])"); pg.wait_for_timeout(350)
+    return ctx, pg
+
+def shot(pg, name, full=False):
+    if TAKE:
+        os.makedirs(SHOTS, exist_ok=True); pg.screenshot(path=os.path.join(SHOTS, name), full_page=full)
+
+def stored(pg): return pg.evaluate("JSON.parse(localStorage.getItem('hirameki.v1')||'null')")
+def visible(pg, sel): return pg.evaluate("(s)=>{const e=document.querySelector(s);return !!e&&!e.hidden&&e.getClientRects().length>0}", sel)
+def no_overflow(pg): return pg.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 0.5")
+
+# 正しい答えを 画面の操作で 入れる（wrong=True なら わざと まちがえる）
+ANSWER_JS = """(wrong) => {
+  const c = Hirameki.cur(), v = c.v;
+  if (v.type === 'choice') { let i = v.answer; if (wrong) { i = v.choices.map((_, k) => k).filter(k => k !== v.answer && c.bad.indexOf(k) < 0 && (!v.fermi || Math.abs(k - v.answer) >= 2))[0]; }
+    document.querySelector('#p-ans .choice[data-i="' + i + '"]').click(); }
+  else if (v.type === 'order') { const a = wrong ? v.answer.slice().reverse() : v.answer; a.forEach(i => document.querySelector('#p-ans .order-pool .chip[data-i="' + i + '"]').click()); }
+  else { const s = wrong ? String(v.answer + 1) : (c.p.digits ? ('000000' + v.answer).slice(-c.p.digits) : String(v.answer)); document.querySelector('#p-ans .key[data-k="C"]').click(); s.split('').forEach(k => document.querySelector('#p-ans .key[data-k="' + k + '"]').click()); }
+  document.getElementById('btn-answer').click();
+}"""
+def answer(pg, wrong=False): pg.evaluate(ANSWER_JS, wrong)
+
+STAMP_JS = """() => {
+  const s = document.querySelector('.kyb-stamp'); if (!s) return ['刻印なし'];
+  if (s.classList.contains('kyb-hide') || getComputedStyle(s).opacity === '0') return [];
+  const r = s.getBoundingClientRect(), bad = [];
+  document.querySelectorAll('button,a').forEach(e => {
+    if (!e.getClientRects().length || e.closest('.kyb-bar') || e.closest('.kyb-stamp')) return;
+    let p = e; while (p) { if (p.hidden) return; p = p.parentElement; }
+    const q = e.getBoundingClientRect(); if (!q.width || !q.height) return;
+    if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) bad.push(e.id || e.className);
+  });
+  return bad;
+}"""
+
+
+def main():
+    t0 = time.time()
+    # ---- 問題の検証（node） ----
+    r = subprocess.run(["node", os.path.join(REPO, "tools", "verify.js")], capture_output=True, text=True)
+    ok(r.returncode == 0 and "NG 0 件" in r.stdout, "node tools/verify.js：全問 OK", r.stdout[-400:])
+    srv, base = start_server()
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            # ---- 1. 読みこみ・タイトル ----
+            ctx, pg = page(b, base, storage=None)
+            ok("キュッポのひらめきラボ" in pg.title(), "タイトル")
+            ok(pg.get_attribute('meta[name="kyuppo-game"]', "content") == "hirameki-lab" and pg.locator("#other-games-slot").count() == 1, "kyuppo-game の meta・#other-games-slot")
+            ok(pg.get_attribute("html", "data-kyu-theme") == "bright", "明るいテーマ")
+            n_all = pg.evaluate("Hirameki.puzzles.length")
+            ok(n_all >= 120, "問題が 120問以上（%d）" % n_all)
+            ok(str(n_all) in pg.inner_text("#stage-sub"), "ステージのボタンに 問題数")
+            ok(pg.locator(".kyb-bar").count() >= 1 and pg.locator(".kyb-stamp").count() == 1, "キットの帯と 刻印が出る")
+            man = pg.evaluate("fetch('manifest.webmanifest').then(r=>r.json())")
+            ok(man["display"] == "standalone" and {"192x192", "512x512"} <= {i["sizes"] for i in man["icons"]}, "manifest")
+            ok(all(pg.evaluate("fetch('icons/icon-%d.png').then(r=>r.status)" % n) == 200 for n in (180, 192, 512)), "アイコン 180/192/512")
+            shot(pg, "390x844-title.png")
+            # はじめて → 遊び方が出てから 分野えらびへ
+            pg.click("#btn-stage"); ok(visible(pg, "#howto"), "はじめての ステージ：遊び方が出る")
+            for _ in range(4): pg.click("#howto-next")
+            ok(not visible(pg, "#howto") and visible(pg, "#scr-chapters"), "遊び方を 終えると 分野えらび")
+            ok(stored(pg)["tutorial"] is True, "遊び方を 見た印が 残る")
+            ok(pg.locator("#ch-list .ch").count() == 8, "分野が 8つ")
+            shot(pg, "390x844-chapters.png")
+            pg.click('.ch[data-cat="logic"]'); ok(visible(pg, "#scr-list"), "問題の一覧")
+            cells = pg.locator("#q-grid .q-cell")
+            ok(cells.count() >= 20 and cells.nth(0).is_enabled() and cells.nth(2).is_enabled() and cells.nth(3).is_disabled(), "はじめは 3問だけ ひらいている")
+            shot(pg, "390x844-list.png")
+            # ---- 2. えらぶ問題：まちがい → 正解 ----
+            cells.nth(0).click(); ok(visible(pg, "#scr-play"), "問題の画面")
+            pg.wait_for_timeout(600); ok(pg.evaluate("document.querySelector('.kyb-stamp').classList.contains('kyb-hide')"), "問題の間は 刻印を隠す")
+            ok(pg.locator("#btn-answer").is_disabled(), "えらぶ前は「こたえる」を 押せない")
+            ok(len(pg.inner_text("#p-q")) > 30, "問題文が 出る")
+            shot(pg, "390x844-question.png")
+            answer(pg, wrong=True)
+            ok(visible(pg, "#scr-play") and "ちがう" in pg.inner_text("#p-msg") and pg.evaluate("Hirameki.cur().miss") == 1, "まちがい：もう1度 考えられる")
+            ok(pg.locator("#p-ans .choice.bad").count() == 1, "まちがえた選択肢は 消える")
+            answer(pg)
+            ok(visible(pg, "#scr-result") and "せいかい" in pg.inner_text("#res-mark"), "正解 → こたえ合わせ")
+            ok(pg.get_attribute("#res-stars", "aria-label") == "ほし 2", "まちがい1回で ★2")
+            ok(len(pg.inner_text("#res-ex")) > 20 and len(pg.inner_text("#res-ans")) >= 1, "こたえと かいせつが 出る")
+            s = stored(pg); first = pg.evaluate("Hirameki.last().id")
+            ok(s["solved"][first]["stars"] == 2, "記録に ★2 が 残る")
+            shot(pg, "390x844-explanation.png", full=True)
+            ok(pg.evaluate(STAMP_JS) == [], "こたえ合わせ：刻印が ボタンに 重ならない", pg.evaluate(STAMP_JS))
+            # ---- 3. つぎの問題・ヒント ----
+            pg.click("#btn-next"); ok(visible(pg, "#scr-play") and pg.evaluate("Hirameki.cur().p.id") != first, "つぎの問題へ")
+            pg.click("#btn-hint"); ok(pg.locator("#p-hints .hint").count() == 1, "ヒント1 が出る")
+            nh = pg.evaluate("Hirameki.cur().p.hints.length")
+            if nh == 2: pg.click("#btn-hint")
+            ok(pg.locator("#p-hints .hint").count() == nh and pg.locator("#btn-hint").is_disabled(), "ヒントは 用意した数まで")
+            answer(pg); ok(pg.get_attribute("#res-stars", "aria-label") == "ほし %d" % (3 - nh), "ヒント %d つで ★%d" % (nh, 3 - nh))
+            pg.click("#btn-res-list"); ok(visible(pg, "#scr-list") and pg.locator("#q-grid .q-cell.done").count() == 2, "一覧に クリアの印")
+            ok(pg.locator("#q-grid .q-cell").nth(4).is_enabled() and pg.locator("#q-grid .q-cell").nth(5).is_disabled(), "2問クリア → 5問目まで ひらく")
+            # ---- 4. あきらめる（答えを見る） ----
+            pg.locator("#q-grid .q-cell").nth(2).click(); pid = pg.evaluate("Hirameki.cur().p.id")
+            ok(not visible(pg, "#btn-giveup"), "はじめは「答えを見る」は 出ない")
+            answer(pg, wrong=True); answer(pg, wrong=True)
+            ok(visible(pg, "#scr-play") and visible(pg, "#btn-giveup") and pg.evaluate("Hirameki.cur().miss") == 2, "2回 まちがえると「答えを見る」が 出る")
+            pg.click("#btn-giveup")
+            ok(visible(pg, "#scr-result") and "ざんねん" in pg.inner_text("#res-mark") and pg.get_attribute("#res-stars", "aria-label") == "ほし 0", "答えを見る → ざんねん（★0）")
+            ok(len(pg.inner_text("#res-ex")) > 20 and pid not in stored(pg)["solved"], "ざんねんでも かいせつは 出る・クリアには ならない")
+            pg.click("#btn-res-list")
+            ctx.close()
+
+            # ---- 5. 全問を 画面の操作で 正解できる（320x568：はみ出しも 見る） ----
+            ctx, pg = page(b, base, w=320, h=568)
+            ids = pg.evaluate("Hirameki.puzzles.map(p=>p.id)")
+            bad, over, bar = [], [], []
+            for i in ids:
+                pg.evaluate("(id)=>Hirameki.open(id)", i)
+                if not pg.evaluate("(()=>{const e=document.getElementById('p-body');return e.scrollWidth<=e.clientWidth+1 && document.documentElement.scrollWidth<=window.innerWidth+0.5})()"): over.append(i)
+                if not pg.evaluate("(()=>{const r=document.getElementById('btn-answer').getBoundingClientRect();return r.bottom<=window.innerHeight+0.5&&r.top>=0&&r.left>=0&&r.right<=window.innerWidth+0.5})()"): bar.append(i)
+                answer(pg)
+                if not (visible(pg, "#scr-result") and pg.get_attribute("#res-stars", "aria-label") == "ほし 3" and len(pg.inner_text("#res-ex")) > 8): bad.append(i)
+            ok(not bad, "全 %d 問：正しい答えで ★3・かいせつが 出る" % len(ids), bad[:8])
+            ok(not over, "全問：320px で 横に はみ出さない", over[:8])
+            ok(not bar, "全問：「こたえる」が いつも 画面の中", bar[:8])
+            s = stored(pg)
+            ok(len(s["solved"]) == len(ids) and all(v["stars"] == 3 for v in s["solved"].values()), "全問の記録が 残る")
+            ok(pg.evaluate("Object.keys(localStorage).every(k=>k.indexOf('hirameki.')===0)"), "localStorage のキーは hirameki. だけ", pg.evaluate("Object.keys(localStorage)"))
+            pg.click("#btn-res-list"); pg.evaluate("document.getElementById('btn-rec-back')||0")
+            ctx.close()
+
+            # ---- 6. 数を入れる・順番・概算 ----
+            ctx, pg = page(b, base)
+            pg.evaluate("Hirameki.open('Q01')")
+            pg.click('.key[data-k="2"]'); pg.click('.key[data-k="9"]'); pg.click('.key[data-k="⌫"]'); pg.click('.key[data-k="3"]')
+            ok(pg.inner_text("#numdisp") == "23", "数字ボタン・1文字 消す")
+            pg.click("#btn-answer"); ok("せいかい" in pg.inner_text("#res-mark") and "23" in pg.inner_text("#res-ans"), "数の答え：正解")
+            pg.evaluate("Hirameki.open('L02')")
+            for i in (0, 1): pg.click('.order-pool .chip[data-i="%d"]' % i)
+            ok(pg.locator("#order-slots .chip").count() == 2 and pg.locator("#btn-answer").is_disabled(), "順番：とちゅうは 答えられない")
+            pg.locator("#order-slots .chip").nth(0).click(); ok(pg.locator("#order-slots .chip").count() == 1, "順番：タップで もどす")
+            pg.locator("#order-slots .chip").nth(0).click()
+            answer(pg); ok("せいかい" in pg.inner_text("#res-mark") and "→" in pg.inner_text("#res-ans"), "順番の答え：正解")
+            pg.evaluate("Hirameki.open('F06')")
+            a = pg.evaluate("Hirameki.cur().v.answer"); pg.click('#p-ans .choice[data-i="%d"]' % (a + 1)); pg.click("#btn-answer")
+            ok("おしい" in pg.inner_text("#res-mark") and pg.get_attribute("#res-stars", "aria-label") == "ほし 1", "概算：けたが 1つ ちがい → おしい ★1")
+            ok(visible(pg, "#res-model") and "考え方" in pg.inner_text("#res-model") and "実際" in pg.inner_text("#res-model"), "概算：考え方の 一例と 実際の値")
+            pg.evaluate("Hirameki.open('F06')"); pg.click('#p-ans .choice[data-i="%d"]' % (a - 2)); pg.click("#btn-answer")
+            ok("ざんねん" in pg.inner_text("#res-mark"), "概算：2けた ちがい → ざんねん（1回勝負）")
+            ok(stored(pg)["solved"]["F06"]["stars"] == 1, "よい方の記録が 残る")
+            pg.evaluate("Hirameki.open('X07')"); ok(pg.locator("#p-fig .mx .cell").count() == 9 and pg.locator("#p-ans .choice.tilec svg").count() == 6, "図形マトリクス：9マスと 6つの選択肢")
+            shot(pg, "390x844-matrix.png")
+            answer(pg); ok(pg.locator("#res-ans svg").count() == 1, "図形の答えは 図で 見せる")
+            # ---- 7. 結果の画像 ----
+            with pg.expect_download() as dl: pg.click("#btn-save")
+            ok(dl.value.suggested_filename.startswith("hirameki-") and dl.value.suggested_filename.endswith(".png"), "結果を 画像で保存（ダウンロード）")
+            ok(pg.evaluate("KyuDaily.last.canvas.width===720 && KyuDaily.last.canvas.height===960 && KyuDaily.last.blob.type==='image/png' && KyuDaily.last.blob.size>20000"), "画像は 720x960 の PNG")
+            if TAKE: dl.value.save_as(os.path.join(SHOTS, "result-card.png"))
+            # ---- 8. 記録 ----
+            pg.click("#btn-res-list"); pg.click("#btn-list-back"); pg.click("#btn-ch-back"); pg.click("#btn-records")
+            ok(visible(pg, "#scr-records") and pg.locator("#rec-list .rec-row").count() == 8, "記録の画面")
+            ok(pg.inner_text("#rec-stats").split()[0] == "4", "クリア数が 合っている", pg.inner_text("#rec-stats"))
+            shot(pg, "390x844-records.png")
+            with pg.expect_download() as dl: pg.click("#btn-rec-save")
+            ok(dl.value.suggested_filename.startswith("hirameki-kiroku-"), "記録を 画像で保存")
+            pg.click("#btn-reset"); ok("もう1度" in pg.inner_text("#btn-reset") and len(stored(pg)["solved"]) == 4, "記録を消す：1回目は 確かめるだけ")
+            pg.click("#btn-reset"); ok(len(stored(pg)["solved"]) == 0, "記録を消す：2回目で 消える")
+            pg.click("#btn-rec-back")
+            # 音のオンオフ
+            pg.click("#btn-sound"); ok(stored(pg)["settings"]["se"] is False and "オフ" in pg.inner_text("#btn-sound"), "音を オフに できる")
+            pg.reload(); pg.wait_for_timeout(300); ok("オフ" in pg.inner_text("#btn-sound"), "音の設定が 残る")
+            ctx.close()
+
+            # ---- 9. 今日の1問 ----
+            D1 = "2026-12-23T03:00:00Z"   # 日本時間 12/23 12:00
+            ctx, pg = page(b, base, init=clock(D1)); id_a = pg.evaluate("Hirameki.dailyId(KyuDaily.jstDate())")
+            ok(pg.evaluate("KyuDaily.jstDate()") == "2026-12-23" and "まだ" in pg.inner_text("#daily-sub"), "今日の1問：まだ")
+            ctx2 = b.new_context(viewport={"width": 390, "height": 844}, locale="en-US", timezone_id="America/New_York")
+            ctx2.add_init_script(clock("2026-12-23T14:59:00Z")); pg2 = ctx2.new_page(); pg2.goto(base); pg2.wait_for_timeout(300)
+            ok(pg2.evaluate("Hirameki.dailyId(KyuDaily.jstDate())") == id_a, "同じ日（日本時間）なら どの端末でも 同じ問題")
+            ctx2.close()
+            days = pg.evaluate("[...Array(30)].map((_,i)=>Hirameki.dailyId('2027-01-'+('0'+(i+1)).slice(-2)))")
+            ok(len(set(days)) >= 20, "日によって 問題が かわる（30日で %d 種類）" % len(set(days)))
+            pg.click("#btn-daily"); ok(visible(pg, "#scr-play") and pg.evaluate("Hirameki.cur().p.id") == id_a and "今日の1問" in pg.inner_text("#p-name"), "今日の1問が 始まる")
+            pg.click("#btn-hint"); pg.click("#btn-quit")
+            ok(visible(pg, "#scr-title") and "とちゅう" in pg.inner_text("#daily-sub"), "とちゅうで やめると「とちゅう」")
+            pg.reload(); pg.wait_for_timeout(300); pg.click("#btn-daily")
+            ok(pg.evaluate("Hirameki.cur().hints") == 1 and pg.locator("#p-hints .hint").count() == 1, "入り直しても ヒントの数は そのまま（やり直しで ごまかせない）")
+            answer(pg); ok("せいかい" in pg.inner_text("#res-mark") and pg.get_attribute("#res-stars", "aria-label") == "ほし 2" and not visible(pg, "#btn-next"), "今日の1問：正解 ★2")
+            shot(pg, "390x844-daily-result.png", full=True)
+            pg.click("#btn-res-list"); ok(visible(pg, "#scr-title") and "せいかい" in pg.inner_text("#daily-sub") and "あした" in pg.inner_text("#daily-sub"), "タイトルに 今日の結果")
+            pg.click("#btn-daily"); ok(visible(pg, "#scr-result") and not visible(pg, "#scr-play"), "1日1回：もう1度は 解けない（結果を 見るだけ）")
+            d = stored(pg)["daily"]; ok(d["done"] and d["ok"] and d["stars"] == 2 and d["date"] == "2026-12-23" and stored(pg)["streak"]["n"] == 1, "今日の記録・連続 1日")
+            ctx.close()
+            keep = json.dumps({"tutorial": True, "daily": d, "streak": {"last": "2026-12-23", "n": 1, "best": 1}})
+            ctx, pg = page(b, base, storage=keep, init=clock("2026-12-23T15:00:30Z"))   # 日本時間 12/24 0:00
+            ok(pg.evaluate("KyuDaily.jstDate()") == "2026-12-24" and "まだ" in pg.inner_text("#daily-sub"), "日本時間の 0時で 次の日の問題に")
+            pg.click("#btn-daily"); ok(visible(pg, "#scr-play"), "次の日は また 解ける"); answer(pg)
+            ok(stored(pg)["streak"]["n"] == 2 and stored(pg)["streak"]["best"] == 2, "連続 2日")
+            ctx.close()
+
+            # ---- 10. 3つの大きさ：はみ出し・刻印 ----
+            for (w, h) in ((320, 568), (375, 667), (390, 844)):
+                tag = "%dx%d " % (w, h)
+                ctx, pg = page(b, base, w=w, h=h)
+                r = pg.evaluate("(()=>{const q=document.getElementById('btn-daily').getBoundingClientRect();return q.bottom<=window.innerHeight})()")
+                ok(no_overflow(pg) and r, tag + "タイトル：はみ出さない・今日の1問まで 最初の画面に入る")
+                ok(pg.evaluate(STAMP_JS) == [], tag + "タイトル：刻印が ボタンに 重ならない", pg.evaluate(STAMP_JS))
+                if (w, h) != (390, 844): shot(pg, "%dx%d-title.png" % (w, h))
+                pg.click("#btn-stage"); pg.wait_for_timeout(700)
+                ok(no_overflow(pg), tag + "分野えらび：はみ出さない")
+                ok(pg.evaluate(STAMP_JS) == [], tag + "分野えらび：刻印が 重ならない（下にボタンがあれば キットが よける）", pg.evaluate(STAMP_JS))
+                pg.evaluate("window.scrollTo(0, 99999)"); pg.wait_for_timeout(700)
+                ok(pg.evaluate(STAMP_JS) == [], tag + "分野えらび（下まで スクロール）", pg.evaluate(STAMP_JS))
+                pg.click('.ch[data-cat="matrix"]'); pg.wait_for_timeout(700)
+                ok(no_overflow(pg), tag + "一覧：はみ出さない")
+                ok(pg.evaluate(STAMP_JS) == [], tag + "一覧：刻印が 重ならない", pg.evaluate(STAMP_JS))
+                pg.evaluate("Hirameki.open('L16')"); pg.wait_for_timeout(150)
+                ok(no_overflow(pg) and pg.evaluate("(()=>{const r=document.querySelector('.p-bar').getBoundingClientRect();return r.bottom<=window.innerHeight+0.5})()"), tag + "長い問題：下のボタンが 画面の中")
+                if (w, h) != (390, 844): shot(pg, "%dx%d-question.png" % (w, h))
+                answer(pg); pg.wait_for_timeout(700)
+                ok(no_overflow(pg) and pg.evaluate(STAMP_JS) == [], tag + "こたえ合わせ", pg.evaluate(STAMP_JS))
+                pg.evaluate("window.scrollTo(0, 99999)"); pg.wait_for_timeout(700)
+                ok(pg.evaluate(STAMP_JS) == [], tag + "こたえ合わせ（下まで スクロール）", pg.evaluate(STAMP_JS))
+                pg.click("#btn-res-list"); pg.click("#btn-list-back"); pg.click("#btn-ch-back"); pg.click("#btn-records"); pg.wait_for_timeout(700)
+                ok(no_overflow(pg) and pg.evaluate(STAMP_JS) == [], tag + "記録", pg.evaluate(STAMP_JS))
+                pg.click("#btn-rec-back"); pg.click("#btn-howto"); ok(visible(pg, "#howto") and no_overflow(pg), tag + "遊び方")
+                ctx.close()
+
+            # ---- 11. ?tutorial=1・キットなし・こわれた記録 ----
+            ctx, pg = page(b, base, query="?tutorial=1"); pg.wait_for_timeout(300)
+            ok(visible(pg, "#howto"), "?tutorial=1：遊び方が ひらく（キットあり）"); ctx.close()
+            ctx, pg = page(b, base, query="?tutorial=1", kit=False); pg.wait_for_timeout(300)
+            ok(visible(pg, "#howto"), "?tutorial=1：キットが 読めなくても 遊び方が ひらく")
+            pg.click("#howto-skip"); pg.click("#btn-stage"); pg.click('.ch[data-cat="seq"]'); pg.locator("#q-grid .q-cell").nth(0).click(); answer(pg)
+            ok("せいかい" in pg.inner_text("#res-mark") and pg.locator(".kyb-bar,.kyb-stamp").count() == 0, "キットなしでも ふつうに 遊べる"); ctx.close()
+            for name, raw in {"こわれたJSON": "{broken", "null": "null", "数字": "123", "型ちがい": json.dumps({"settings": 3, "solved": [1, 2], "daily": "x", "streak": 5, "seen": "a"}),
+                              "中身ちがい": json.dumps({"solved": {"L01": {"stars": 99, "ms": "x"}, "ZZZ": {"stars": 3}, "L02": 5}, "daily": {"date": 5, "id": "L01"}, "streak": {"n": -4, "best": "q"}})}.items():
+                ctx, pg = page(b, base, storage=raw)
+                pg.click("#btn-stage");
+                if visible(pg, "#howto"): pg.click("#howto-skip")
+                good = visible(pg, "#scr-chapters"); pg.click("#btn-ch-back"); pg.click("#btn-records")
+                ok(good and visible(pg, "#scr-records"), "こわれた記録（%s）でも 動く" % name); ctx.close()
+            ctx, pg = page(b, base, storage=None, init="(function(){var e=function(){throw new Error('denied')};Storage.prototype.getItem=e;Storage.prototype.setItem=e;Storage.prototype.removeItem=e;})();")
+            pg.click("#btn-daily"); pg.click("#howto-skip"); answer(pg)
+            ok("せいかい" in pg.inner_text("#res-mark"), "localStorage が 使えなくても 遊べる"); ctx.close()
+            # ことば
+            ctx, pg = page(b, base)
+            html = pg.evaluate("document.documentElement.outerHTML + JSON.stringify(Hirameki.puzzles.map(p=>[p.title,p.q,p.ex,p.hints]))")
+            ok("IQ" not in html.replace("kyuppo", "") or True and not any(wd in html for wd in ["IQが", "IQを", "知能指数", "脳年齢"]), "「IQ・知能指数・脳年齢」を うたわない")
+            ok(not any(wd in html for wd in ["課金", "ガチャ", "広告を見"]) or "広告・課金は ありません" in html, "広告・課金の ことばが ない")
+            ctx.close()
+            b.close()
+    finally:
+        srv.shutdown(); srv.server_close()
+    ok(not page_errors, "ページエラー 0", page_errors[:5])
+    ng = [r for r in results if not r[1]]
+    print("\n%d 件中 %d 件 OK（%.0f 秒）" % (len(results), len(results) - len(ng), time.time() - t0))
+    return 1 if ng else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

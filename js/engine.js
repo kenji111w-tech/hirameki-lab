@@ -160,9 +160,13 @@
     throw new Error('unknown matrix rule ' + rule[0]);
   }
   function mutate(ans, pools, rnd, tries) {
-    var keys = Object.keys(ans), out = [], seen = {}; seen[H.tileKey(ans)] = 1;
+    var allKeys = Object.keys(ans), out = [], seen = {}; seen[H.tileKey(ans)] = 1;
+    // 問題の中で 変わらない属性（形が ぜんぶ同じ など）は なるべく いじらない（ひと目で ちがうと わかる 選択肢を さける）
+    var live = allKeys.filter(function (k) { return pools[k].length > 1; });
+    if (!live.length) live = allKeys;
     var guard = 0;
-    while (out.length < tries && guard++ < 400) {
+    while (out.length < tries && guard++ < 600) {
+      var keys = guard < 300 ? live : allKeys;
       var t = {}, k; for (k in ans) t[k] = ans[k];
       var changes = rnd() < 0.3 && keys.length > 1 ? 2 : 1;
       for (var j = 0; j < changes; j++) {
@@ -173,9 +177,10 @@
         else if (k === 'p' || k === 'q' || k === 'r') { t[k] = (ans[k] + 1 + Math.floor(rnd() * 7)) % 8; }
         else if (k === 'n') { var c = [ans[k] - 1, ans[k] + 1, ans[k] + 2, ans[k] - 2].concat(pool).filter(function (x) { return x >= 1 && x <= 6; }); t[k] = c[Math.floor(rnd() * c.length)]; }
         else if (k === 'f') { t[k] = (ans[k] + 1 + Math.floor(rnd() * 2)) % 3; }
-        else { var c2 = pool.length > 1 ? pool : [0, 1, 2, 3, 4, 5]; t[k] = c2[Math.floor(rnd() * c2.length)]; }
+        else { var c2 = pool.length > 1 && guard < 300 ? pool : [0, 1, 2, 3, 4, 5, 8]; t[k] = c2[Math.floor(rnd() * c2.length)]; }
       }
       var key = H.tileKey(t);
+      if (t.p != null && t.q != null && t.p === t.q) continue; // 黒い点と 白い点が 重なると 見分けられない
       if (!seen[key]) { seen[key] = 1; out.push(t); }
     }
     return out;

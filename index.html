@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja" data-kyu-theme="bright">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>キュッポのひらめきラボ</title>
+<meta name="description" content="論理パズル・数や図形のならび・天びん・川わたり・ひらめきクイズ・概算。答えが きっちり決まる 頭の体操が 160問以上と、毎日かわる 今日の1問。">
+<meta name="theme-color" content="#EEF2F7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ひらめきラボ">
+<meta name="kyuppo-game" content="hirameki-lab">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/hirameki.css">
+<link rel="stylesheet" href="css/kyu-ui.css">
+</head>
+<body class="hl">
+
+<!-- タイトル -->
+<section class="screen wrap" id="scr-title">
+  <div id="other-games-slot"></div>
+  <div class="hero" aria-hidden="true"><canvas id="hero-cv" width="560" height="300"></canvas></div>
+  <h1 class="title-logo"><small>キュッポの</small>ひらめきラボ</h1>
+  <p class="lead">じっくり考えて「あっ！」と ひらめく 頭の体操。<br>答えは どれも きっちり 1つ。</p>
+  <div class="ready-actions">
+    <button class="btn primary big" id="btn-stage"><span class="d-main">ステージ</span><small id="stage-sub">0 / 0 問</small></button>
+    <button class="btn big daily" id="btn-daily"><span class="d-main">今日の1問</span><small id="daily-sub">まだ・1日1回</small></button>
+  </div>
+  <div class="sub-actions">
+    <button class="btn small" id="btn-records">記録</button>
+    <button class="btn small" id="btn-howto">遊び方</button>
+    <button class="btn small" id="btn-sound" aria-pressed="true">音 オン</button>
+  </div>
+</section>
+
+<!-- 分野えらび -->
+<section class="screen wrap" id="scr-chapters" hidden>
+  <div class="head">
+    <button class="iconbtn" id="btn-ch-back" aria-label="タイトルへ">もどる</button>
+    <h2>ステージ</h2>
+    <div class="head-stars" id="ch-stars">★ 0</div>
+  </div>
+  <div class="ch-list" id="ch-list"></div>
+</section>
+
+<!-- 問題えらび -->
+<section class="screen wrap" id="scr-list" hidden>
+  <div class="head">
+    <button class="iconbtn" id="btn-list-back" aria-label="分野えらびへ">もどる</button>
+    <h2 id="list-title">論理パズル</h2>
+    <div class="head-stars" id="list-stars">★ 0</div>
+  </div>
+  <p class="list-lead" id="list-lead"></p>
+  <div class="q-grid" id="q-grid"></div>
+  <p class="note">クリアすると 先の問題が ひらきます（いつも 3問先まで 遊べます）。<br>★ は ヒントと まちがいが 少ないほど 多くなります。</p>
+</section>
+
+<!-- 問題 -->
+<section class="screen play" id="scr-play" data-kyuppo-play hidden>
+  <div class="hud">
+    <button class="iconbtn" id="btn-quit" aria-label="やめる">✕ やめる</button>
+    <div class="hud-title"><b id="p-name">論理 1</b><small id="p-diff">★☆☆</small></div>
+    <div class="hud-time" aria-label="かかった時間"><b id="p-time">0:00</b></div>
+  </div>
+  <div class="p-body" id="p-body">
+    <div class="q-card">
+      <h3 id="p-title"></h3>
+      <div class="q-text" id="p-q"></div>
+      <div class="q-fig" id="p-fig"></div>
+    </div>
+    <div class="hint-box" id="p-hints" aria-live="polite"></div>
+    <div class="ans" id="p-ans"></div>
+    <p class="p-msg" id="p-msg" aria-live="polite"></p>
+  </div>
+  <div class="p-bar">
+    <button class="btn" id="btn-hint">ヒント<small id="hint-left">0/2</small></button>
+    <button class="btn" id="btn-giveup" hidden>答えを見る</button>
+    <button class="btn primary" id="btn-answer" disabled>こたえる</button>
+  </div>
+</section>
+
+<!-- こたえ合わせ・解説 -->
+<section class="screen wrap" id="scr-result" hidden>
+  <div class="res-score" id="res-score">
+    <div class="modetag" id="res-mode"></div>
+    <div class="res-mark" id="res-mark">せいかい！</div>
+    <div class="res-stars" id="res-stars" aria-label="ほし"></div>
+    <div class="res-sub" id="res-sub"></div>
+  </div>
+  <div class="ex-card">
+    <h3>こたえ</h3>
+    <div class="ex-ans" id="res-ans"></div>
+    <h3>かいせつ</h3>
+    <div class="ex-text" id="res-ex"></div>
+    <div class="ex-model" id="res-model" hidden></div>
+  </div>
+  <div class="res-actions">
+    <button class="btn primary big" id="btn-next">つぎの問題</button>
+    <div class="row2">
+      <button class="btn small" id="btn-save">画像で保存</button>
+      <button class="btn small" id="btn-res-list">一覧へ</button>
+    </div>
+    <p class="note" id="res-note"></p>
+  </div>
+</section>
+
+<!-- 記録 -->
+<section class="screen wrap" id="scr-records" hidden>
+  <div class="head">
+    <button class="iconbtn" id="btn-rec-back" aria-label="タイトルへ">もどる</button>
+    <h2>記録</h2>
+    <div class="head-stars" id="rec-stars">★ 0</div>
+  </div>
+  <div class="stats" id="rec-stats"></div>
+  <div class="rec-list" id="rec-list"></div>
+  <div class="res-actions">
+    <button class="btn small" id="btn-rec-save">画像で保存</button>
+    <button class="btn small" id="btn-reset">記録を 消す</button>
+  </div>
+  <p class="note">記録は この端末の中だけに 保存されます。<br>これは 頭の体操（ひらめきの練習）で、能力を はかるものでは ありません。広告・課金は ありません。</p>
+</section>
+
+<!-- 遊び方 -->
+<div class="modal" id="howto" hidden role="dialog" aria-modal="true" aria-labelledby="howto-h">
+  <div class="sheet">
+    <h2 id="howto-h">遊び方</h2>
+    <div class="howto-page" id="howto-page"></div>
+    <div class="howto-dots" id="howto-dots"></div>
+    <div class="row2">
+      <button class="btn small" id="howto-skip">とじる</button>
+      <button class="btn primary small" id="howto-next">つぎへ</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/kyu-daily.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/puzzles/seq.js"></script>
+<script src="js/puzzles/matrix.js"></script>
+<script src="js/puzzles/logic.js"></script>
+<script src="js/puzzles/scale.js"></script>
+<script src="js/puzzles/move.js"></script>
+<script src="js/puzzles/lateral.js"></script>
+<script src="js/puzzles/math.js"></script>
+<script src="js/puzzles/fermi.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/app.js"></script>
+<script src="https://kenji111w-tech.github.io/kit/kyuppo-brand.js" defer></script>
+</body>
+</html>

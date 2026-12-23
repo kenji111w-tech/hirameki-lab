@@ -43,7 +43,7 @@ for (const p of P) {
       if (new Set(keys).size !== keys.length) E('選択肢が 重なっている');
       if (keys.filter(k => k === H.tileKey(m.ans)).length !== 1 || keys[m.answer] !== H.tileKey(m.ans)) E('正解の選択肢が ちょうど1つ ではない');
       if (m.choices.length !== 6) E('選択肢が 6つ ではない');
-      const full = new Set(m.full.map(H.tileKey)); // 見えている8マスと 答えが 同じでも よい
+      if (m.full.some(t => t.p != null && t.q != null && t.p === t.q)) E('黒い点と 白い点が 重なるマスがある');
       for (const k of Object.keys(p.attrs)) {
         const g = [0, 1, 2].map(r => [0, 1, 2].map(c => m.full[r * 3 + c][k]));
         const mod = (k === 'r' || k === 'p' || k === 'q') ? 8 : 0;
@@ -57,6 +57,8 @@ for (const p of P) {
       const keys = m.choices.map(H.tileKey);
       if (new Set(keys).size !== keys.length) E('選択肢が 重なっている');
       if (keys.filter(k => k === H.tileKey(m.ans)).length !== 1 || keys[m.answer] !== H.tileKey(m.ans)) E('正解の選択肢が ちょうど1つ ではない');
+      if (m.choices.length !== 4) E('選択肢が 4つ ではない');
+      if (m.tiles.concat([m.ans]).some(t => t.p != null && t.q != null && t.p === t.q)) E('黒い点と 白い点が 重なる図がある');
       for (const k of Object.keys(p.attrs)) {
         const vals = m.tiles.map(t => t[k]);
         const mod = (k === 'r' || k === 'p' || k === 'q') ? 8 : 0;

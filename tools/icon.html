@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><body style="margin:0;background:#888"><canvas id="c" width="512" height="512" style="display:block"></canvas>
+<script src="../js/kyu-daily.js"></script>
+<script>
+var c = document.getElementById('c'), g = c.getContext('2d');
+g.fillStyle = '#EEF2F7'; g.fillRect(0, 0, 512, 512);
+g.strokeStyle = '#DDE4EE'; g.lineWidth = 4; g.beginPath(); for (var i = 0; i <= 512; i += 64) { g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); } g.stroke();
+g.save(); g.translate(256, 150);
+g.strokeStyle = '#F5C21B'; g.lineWidth = 14; g.lineCap = 'round';
+for (var k = 0; k < 7; k++) { var a = -Math.PI + k * Math.PI / 6; g.beginPath(); g.moveTo(Math.cos(a) * 112, Math.sin(a) * 112); g.lineTo(Math.cos(a) * 138, Math.sin(a) * 138); g.stroke(); }
+g.fillStyle = '#FFE58A'; g.strokeStyle = '#18213A'; g.lineWidth = 10; g.lineJoin = 'round';
+g.beginPath(); g.arc(0, 0, 86, Math.PI * 0.75, Math.PI * 0.25); g.lineTo(34, 100); g.lineTo(-34, 100); g.closePath(); g.fill(); g.stroke();
+g.fillStyle = '#18213A'; g.font = '900 96px sans-serif'; g.textAlign = 'center'; g.fillText('!', 0, 40);
+g.restore();
+KyuDaily.drawMark(g, 126, 232, 260);
+</script>
