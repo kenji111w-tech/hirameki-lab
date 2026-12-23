@@ -222,3 +222,21 @@ svg.tile { width: 100%; height: 100%; display: block; }
 .more-bars { margin-top: 10px; display: grid; gap: 6px; font-size: 13px; }
 .more-bar > div { display: flex; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; } .more-bar i { font-style: normal; padding: 4px 2px; text-align: center; background: #D9ECFF; white-space: nowrap; overflow: hidden; min-width: 0; } .more-bar i.k { background: #FFB84D; font-weight: 900; }
 .more-note { margin-top: 8px; font-size: 15px; line-height: 1.7; color: #3A4660; }
+
+/* くわしく：1つずつ 進める・動く 図 */
+.more-steps li.wait { display: none; }
+.more-steps li.now { background: #FFF6D6; border-radius: 8px; box-shadow: 0 0 0 4px #FFF6D6; animation: more-in .35s ease; }
+@keyframes more-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.more-nav { display: flex; gap: 8px; margin: 6px 0 4px; } .more-nav .btn { flex: 1; min-height: 46px; font-size: 15px; } .more-nav .more-next { flex: 1.6; background: var(--accent, #F5C21B); }
+.more-table tr.hl td, .more-table tr.hl th { background: #FFE58A; } .more-table td, .more-table th { transition: background .3s; }
+.more-viz { margin-top: 10px; border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; background: #FAFCFE; }
+.viz-label { font-size: 14px; font-weight: 800; line-height: 1.5; min-height: 3em; }
+.viz-row { margin-top: 6px; font-size: 13px; transition: opacity .5s; } .viz-row.off { opacity: 0; }
+.viz-row > span { display: block; min-height: 1.3em; }
+.viz-bar { display: flex; height: 30px; border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; transition: width .8s ease; box-sizing: border-box; max-width: 100%; }
+.viz-bar i { font-style: normal; flex: 0 0 0; min-width: 0; display: flex; align-items: center; justify-content: center; background: #BFE0FF; white-space: nowrap; overflow: hidden; font-size: 12px; font-weight: 800; transition: flex-grow .8s ease, background .4s; }
+.viz-bar i.k { background: #FFB84D; } .viz-bar i + i { box-shadow: -2px 0 0 var(--ink); }
+.viz-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; max-width: 250px; margin: 6px auto 0; }
+.viz-grid i { aspect-ratio: 1; border-radius: 4px; background: #8CC8FF; transition: opacity .7s ease, transform .7s ease; }
+.viz-grid i.k { background: #FF8A00; box-shadow: 0 0 0 2px var(--ink); } .viz-grid i.off { opacity: .08; transform: scale(.5); }
+@media (prefers-reduced-motion: reduce) { .viz-bar, .viz-bar i, .viz-grid i, .viz-row, .more-table td, .more-table th { transition: none; } .more-steps li.now { animation: none; } }

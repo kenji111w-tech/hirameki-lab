@@ -393,19 +393,56 @@
   }
   /* くわしく：じゅんばんに 考える かいせつ（js/explain.js。ある 問題だけ）。まちがい・パスの ときは はじめから ひらく */
   var MORE = window.HIRAMEKI.more || {};
+  function vizHTML(z, f) {
+    var fr = z.frames[f], o = '<p class="viz-label">' + esc(fr.label || '') + '</p>';
+    if (z.type === 'grid') { o += '<div class="viz-grid">'; for (var i = 0; i < 100; i++) o += '<i class="' + (i < fr.key ? 'k' : '') + (i >= fr.n ? ' off' : '') + '"></i>'; return o + '</div>'; }
+    var rows = 0; z.frames.forEach(function (x) { rows = Math.max(rows, x.rows.length); });
+    for (var r = 0; r < rows; r++) {
+      var row = fr.rows[r], segs = 0; z.frames.forEach(function (x) { if (x.rows[r]) segs = Math.max(segs, x.rows[r][1].length); });
+      var sum = row ? row[1].reduce(function (a, s) { return a + s[1]; }, 0) : 0;
+      o += '<div class="viz-row' + (row ? '' : ' off') + '"><span>' + esc(row ? row[0] : '') + '</span><div class="viz-bar" style="width:' + (sum / z.max * 100) + '%">';
+      for (var k = 0; k < segs; k++) { var sg = row && row[1][k]; o += '<i class="' + (sg && sg[2] ? 'k' : '') + '" style="flex-grow:' + (sg ? sg[1] : 0) + '">' + (sg ? esc(sg[0]) : '') + '</i>'; }
+      o += '</div></div>';
+    }
+    return o;
+  }
   function moreHTML(m) {
     var o = '';
     if (m.idea) o += '<p class="more-idea"><b>考え方の カギ</b>' + esc(m.idea) + '</p>';
-    if (m.steps) o += '<ol class="more-steps">' + m.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol>';
+    if (m.viz) o += '<div class="more-viz" aria-live="polite"></div>';
+    if (m.steps) o += '<ol class="more-steps">' + m.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><div class="more-nav"><button class="btn small more-next">▶ つぎへ</button><button class="btn small more-all">ぜんぶ 見る</button></div>';
     if (m.table) o += '<div class="more-tw"><table class="more-table">' + m.table.map(function (row, i) { return '<tr>' + row.map(function (c, j) { return (i === 0 || j === 0 ? '<th>' : '<td>') + esc(c) + (i === 0 || j === 0 ? '</th>' : '</td>'); }).join('') + '</tr>'; }).join('') + '</table></div>';
     if (m.bars) o += '<div class="more-bars">' + m.bars.map(function (b) { return '<div class="more-bar"><span>' + esc(b[0]) + '</span><div>' + b[1].map(function (s) { return '<i class="' + (s[2] ? 'k' : '') + '" style="flex:' + s[1] + '">' + esc(s[0]) + '</i>'; }).join('') + '</div></div>'; }).join('') + '</div>';
     if (m.note) o += '<p class="more-note">' + esc(m.note) + '</p>';
     return o;
   }
+  /* 1つずつ 進める：「▶ つぎへ」で 次の 手順を 出し、図（viz）と 表の 強調を その 手順の こまに する。最後まで 行くと「↺ はじめから」 */
+  var morePos = 0;
+  function moreStill() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function moreSet(m, i) {
+    var body = $('res-more-body'), n = m.steps.length; morePos = i = Math.max(0, Math.min(n - 1, i));
+    [].forEach.call(body.querySelectorAll('.more-steps li'), function (li, k) { li.classList.toggle('wait', k > i); li.classList.toggle('now', k === i && n > 1); });
+    if (m.viz) {
+      var f = m.viz.at ? m.viz.at[i] : Math.min(i, m.viz.frames.length - 1), box = body.querySelector('.more-viz'), tmp = el('div', '', vizHTML(m.viz, f));
+      if (!box.firstChild) box.innerHTML = tmp.innerHTML;
+      else { /* 同じ 形の まま、ことば・幅・クラスだけ 入れかえる（CSS の transition で 動く） */
+        var A = box.querySelectorAll('.viz-label, .viz-row, .viz-row > span, .viz-bar, .viz-bar i, .viz-grid i'), B = tmp.querySelectorAll('.viz-label, .viz-row, .viz-row > span, .viz-bar, .viz-bar i, .viz-grid i');
+        [].forEach.call(A, function (a, k) { var b = B[k]; a.className = b.className; if (b.getAttribute('style') != null) a.setAttribute('style', b.getAttribute('style')); if (!b.children.length && a.textContent !== b.textContent) a.textContent = b.textContent; });
+      }
+      box.dataset.frame = f;
+    }
+    var hl = m.tableAt ? m.tableAt[i] || [] : [];
+    [].forEach.call(body.querySelectorAll('.more-table tr'), function (tr, k) { tr.classList.toggle('hl', hl.indexOf(k) >= 0); });
+    var nx = body.querySelector('.more-next'), all = body.querySelector('.more-all');
+    if (nx) { nx.textContent = i >= n - 1 ? '↺ はじめから' : '▶ つぎへ（' + (i + 1) + ' / ' + n + '）'; nx.hidden = n < 2; all.hidden = i >= n - 1; }
+  }
   function renderMore(p, open) {
-    var d = $('res-more'), m = MORE[p.id];
-    if (!m) { d.hidden = true; $('res-more-body').innerHTML = ''; return; }
-    $('res-more-body').innerHTML = moreHTML(m); d.hidden = false; d.open = !!open;
+    var d = $('res-more'), m = MORE[p.id], body = $('res-more-body');
+    if (!m) { d.hidden = true; body.innerHTML = ''; return; }
+    body.innerHTML = moreHTML(m); d.hidden = false; d.open = !!open;
+    body.querySelector('.more-next').onclick = function () { SND.page(); moreSet(m, morePos >= m.steps.length - 1 ? 0 : morePos + 1); var li = body.querySelectorAll('.more-steps li')[morePos]; if (li && li.scrollIntoView && morePos > 0) li.scrollIntoView({ block: 'nearest' }); };
+    body.querySelector('.more-all').onclick = function () { SND.tap(); moreSet(m, m.steps.length - 1); };
+    moreSet(m, moreStill() ? m.steps.length - 1 : 0);
   }
   function showResult(r) {
     var p = BY_ID[r.id], v = view(p), c = CAT[p.cat];

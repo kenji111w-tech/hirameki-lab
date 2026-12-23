@@ -132,7 +132,21 @@ for (const p of P) {
     if (m.note != null && typeof m.note !== 'string') bad.push('note は 文');
     if (m.table && !(Array.isArray(m.table) && m.table.length >= 2 && m.table.every(r => Array.isArray(r) && r.length === m.table[0].length && r.every(c => typeof c === 'string')))) bad.push('table は 同じ 列数の 文字の 表');
     if (m.bars && !(Array.isArray(m.bars) && m.bars.every(b => typeof b[0] === 'string' && Array.isArray(b[1]) && b[1].every(s => typeof s[0] === 'string' && s[1] > 0)))) bad.push('bars の 形');
-    Object.keys(m).forEach(k => { if (!['idea', 'steps', 'table', 'bars', 'note'].includes(k)) bad.push('知らない 項目 ' + k); });
+    if (m.tableAt && !(m.table && Array.isArray(m.tableAt) && m.tableAt.length === (m.steps || []).length && m.tableAt.every(a => Array.isArray(a) && a.every(k => Number.isInteger(k) && k >= 1 && k < m.table.length)))) bad.push('tableAt は steps と 同じ 数・table の 行の 番号');
+    if (m.viz) {
+      const z = m.viz;
+      if (!['bars', 'grid'].includes(z.type) || !Array.isArray(z.frames) || !z.frames.length) bad.push('viz の type / frames');
+      else {
+        if (z.at && !(z.at.length === (m.steps || []).length && z.at.every(f => Number.isInteger(f) && f >= 0 && f < z.frames.length))) bad.push('viz.at は steps と 同じ 数・frames の 番号');
+        if (!z.at && z.frames.length !== (m.steps || []).length) bad.push('viz.at が ないなら frames は steps と 同じ 数');
+        for (const f of z.frames) {
+          if (typeof f.label !== 'string') bad.push('viz の label');
+          if (z.type === 'grid' && !(f.n >= 1 && f.n <= 100 && f.key >= 0 && f.key <= f.n)) bad.push('grid の n / key');
+          if (z.type === 'bars' && !(z.max > 0 && Array.isArray(f.rows) && f.rows.length && f.rows.every(r => typeof r[0] === 'string' && Array.isArray(r[1]) && r[1].every(s => typeof s[0] === 'string' && s[1] > 0) && r[1].reduce((a, s) => a + s[1], 0) <= z.max + 1e-9))) bad.push('bars の rows（量の 合計は max まで）');
+        }
+      }
+    }
+    Object.keys(m).forEach(k => { if (!['idea', 'steps', 'table', 'bars', 'note', 'viz', 'tableAt'].includes(k)) bad.push('知らない 項目 ' + k); });
     if (/IQ/i.test(JSON.stringify(m))) bad.push('「IQ」という言葉は 使わない');
     bad.forEach(b => fail(X, id + '：' + b));
   }

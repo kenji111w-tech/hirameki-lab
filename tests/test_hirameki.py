@@ -168,7 +168,25 @@ def main():
             ok(visible(pg, "#scr-result") and "ざんねん" in pg.inner_text("#res-mark") and "40" in pg.inner_text("#res-ans") and len(pg.inner_text("#res-ex")) > 20, "3回 まちがい → ざんねん・答えと かいせつが 出る")
             ok(visible(pg, "#res-more") and pg.evaluate("document.getElementById('res-more').open") and pg.locator("#res-more .more-steps li").count() >= 4 and pg.locator("#res-more .more-table tr").count() == 4 and "0.8kg" in pg.inner_text("#res-more"), "T113：まちがえると「くわしく」が ひらいて 出る（手順・表）")
             ok(no_overflow(pg), "くわしく：横に はみ出さない")
-            shot(pg, "kuwashiku_T113.png", full=True)
+            vis = "document.querySelectorAll('#res-more .more-steps li:not(.wait)').length"
+            ok(pg.evaluate(vis) == 1 and pg.locator("#res-more .viz-grid i").count() == 100 and pg.locator("#res-more .viz-grid i.off").count() == 0 and pg.locator("#res-more .viz-grid i.k").count() == 1, "くわしく：はじめは 手順 1つ・100ますの 図（こい ます 1つ）")
+            shot(pg, "kuwashiku_T113_1.png", full=True)
+            pg.click("#res-more .more-next"); pg.click("#res-more .more-next")
+            ok(pg.evaluate(vis) == 3 and pg.locator("#res-more .viz-grid i.off").count() == 50 and pg.locator("#res-more .viz-grid i.k:not(.off)").count() == 1 and "2%" in pg.inner_text("#res-more .viz-label"), "くわしく：「つぎへ」で 手順が 進み、図が 50ますに なる（こい ますは そのまま）")
+            ok(pg.locator("#res-more .more-table tr.hl").count() >= 1, "くわしく：表の 行を 強調")
+            pg.click("#res-more .more-all")
+            ok(pg.evaluate(vis) == 5 and "はじめから" in pg.inner_text("#res-more .more-next") and not visible(pg, "#res-more .more-all"), "くわしく：「ぜんぶ 見る」で 最後まで")
+            pg.wait_for_timeout(900); shot(pg, "kuwashiku_T113.png", full=True)
+            pg.click("#res-more .more-next"); ok(pg.evaluate(vis) == 1 and pg.locator("#res-more .viz-grid i.off").count() == 0, "くわしく：「はじめから」で 最初に もどる")
+            pg.evaluate("Hirameki.open('A19')"); pg.click("#btn-pass")
+            w0 = pg.evaluate("[...document.querySelectorAll('#res-more .viz-bar')].map(e=>e.style.width)")
+            pg.click("#res-more .more-all"); pg.wait_for_timeout(900)
+            w1 = pg.evaluate("[...document.querySelectorAll('#res-more .viz-bar')].map(e=>Math.round(e.getBoundingClientRect().width))")
+            ok(w0 == ["100%", "100%"] and abs(w1[0] - 2 * w1[1]) <= 2 and w1[0] > 40, "帯の図（A19 ろうそく）：最後は A が B の 2倍の 長さ", [w0, w1])
+            shot(pg, "kuwashiku_A19.png", full=True)
+            pg.emulate_media(reduced_motion="reduce"); pg.evaluate("Hirameki.open('T113')"); pg.click("#btn-pass")
+            ok(pg.evaluate(vis) == 5 and pg.locator("#res-more .viz-grid i.off").count() == 50 and pg.evaluate("getComputedStyle(document.querySelector('#res-more .viz-grid i')).transitionDuration") == "0s", "動きを へらす 設定：全部の 手順と 最後の 図を 動かさずに 出す")
+            pg.emulate_media(reduced_motion="no-preference")
             pg.evaluate("Hirameki.open('T113')"); answer(pg)
             ok(visible(pg, "#res-more") and not pg.evaluate("document.getElementById('res-more').open"), "正解の ときは「くわしく」は たたんで 出る")
             pg.click("#res-more summary"); ok(pg.evaluate("document.getElementById('res-more').open") and visible(pg, "#res-more .more-steps"), "「くわしく」を おすと ひらく")
@@ -196,14 +214,24 @@ def main():
             ctx, pg = page(b, base, w=320, h=568)
             ids = pg.evaluate("Hirameki.puzzles.map(p=>p.id)")
             bad, over, bar = [], [], []
+            more_ids = set(pg.evaluate("Object.keys(Hirameki.more)")); more_over, more_seen = [], 0
             for i in ids:
                 pg.evaluate("(id)=>Hirameki.open(id)", i)
                 if not pg.evaluate("(()=>{const e=document.getElementById('p-body');return e.scrollWidth<=e.clientWidth+1 && document.documentElement.scrollWidth<=window.innerWidth+0.5})()"): over.append(i)
                 if not pg.evaluate("(()=>{const r=document.getElementById('btn-answer').getBoundingClientRect();return r.bottom<=window.innerHeight+0.5&&r.top>=0&&r.left>=0&&r.right<=window.innerWidth+0.5})()"): bar.append(i)
                 answer(pg)
                 if not (visible(pg, "#scr-result") and pg.get_attribute("#res-stars", "aria-label") == "ほし 3" and len(pg.inner_text("#res-ex")) > 8): bad.append(i)
+                if i in more_ids:
+                    pg.click("#res-more summary")
+                    for _ in range(12):
+                        if not pg.evaluate("(()=>{const m=document.getElementById('res-more');return m.scrollWidth<=m.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+0.5&&[...m.querySelectorAll('.viz-bar')].every(e=>e.getBoundingClientRect().right<=innerWidth)})()"): more_over.append(i); break
+                        if "はじめから" in pg.inner_text("#res-more .more-next"): break
+                        pg.click("#res-more .more-next")
+                    else: more_over.append(i + "(終わらない)")
+                    more_seen += 1
             ok(not bad, "全 %d 問：正しい答えで ★3・かいせつが 出る" % len(ids), bad[:8])
             ok(not over, "全問：320px で 横に はみ出さない", over[:8])
+            ok(more_seen == len(more_ids) and more_seen >= 30 and not more_over, "「くわしく」%d 問：320px で 最後の 手順まで 進めて はみ出さない" % more_seen, more_over[:8])
             ok(not bar, "全問：「こたえる」が いつも 画面の中", bar[:8])
             s = stored(pg)
             ok(len(s["solved"]) == len(ids) and all(v["stars"] == 3 for v in s["solved"].values()), "全問の記録が 残る")
