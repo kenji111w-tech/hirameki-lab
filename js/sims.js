@@ -12,6 +12,7 @@
     M21: { kind: 'ferry', who: '農夫', items: ['キツネ', 'ニワトリ', '豆', 'つぼ'], bad: [[0, 1], [1, 2]], cap: 1, why: ['キツネが ニワトリを おそう', 'ニワトリが 豆を 食べる'] },
     M68: { kind: 'ferry', who: '農夫', items: ['タカ', 'ヘビ', 'カエル', 'バッタ', '草'], bad: [[0, 1], [1, 2], [2, 3], [3, 4]], cap: 2, why: ['タカが ヘビを 食べる', 'ヘビが カエルを 食べる', 'カエルが バッタを 食べる', 'バッタが 草を 食べる'] },
     M69: { kind: 'bridge', times: [1, 2, 4, 6, 9, 10], cap: 3, light: 'あかり' },
+    M94: { kind: 'bridge', times: [2, 5, 8], cap: 2, light: 'あかり' },
     M04: { kind: 'bridge', times: [2, 3, 7, 9], cap: 2, light: 'ライト' },
     M23: { kind: 'bridge', times: [1, 3, 6, 8, 12], cap: 2, light: 'あかり' },
     S23: { kind: 'jugs', caps: [5, 8], init: [0, 0], tap: true, goal: [-1, 2] },
