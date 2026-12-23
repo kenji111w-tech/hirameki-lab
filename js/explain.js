@@ -824,5 +824,5 @@
     ],
     table: [['7 の ある 組', 'もう 片方'], ['7・1・6', '2・3・4・5'], ['7・2・5', '1・3・4・6'], ['7・3・4', '1・2・5・6'], ['7・1・2・4', '3・5・6']]
   };
-  g.HIRAMEKI = g.HIRAMEKI || {}; g.HIRAMEKI.more = M; g.HIRAMEKI.explainJug = jug;
+  g.HIRAMEKI = g.HIRAMEKI || {}; g.HIRAMEKI.more = M; g.HIRAMEKI.explainJug = jug; g.HIRAMEKI.explainBridge = bridge;
 })(typeof window !== 'undefined' ? window : globalThis);
