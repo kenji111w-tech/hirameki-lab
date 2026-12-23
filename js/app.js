@@ -57,7 +57,7 @@
   /* ---------- 問題の見せ方 ---------- */
   function fmtNum(v) {
     function r(x) { return String(Math.round(x * 100) / 100); }
-    if (v >= 1e8) return r(v / 1e8) + '億'; if (v >= 1e4) return r(v / 1e4) + '万'; return Number(r(v)).toLocaleString('ja-JP');
+    if (v >= 1e12) return r(v / 1e12) + '兆'; if (v >= 1e8) return r(v / 1e8) + '億'; if (v >= 1e4) return r(v / 1e4) + '万'; return Number(r(v)).toLocaleString('ja-JP');
   }
   function figHTML(f) {
     var o = '', x, y;
