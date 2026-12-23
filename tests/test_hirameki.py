@@ -80,6 +80,7 @@ STAMP_JS = """() => {
   const r = s.getBoundingClientRect(), bad = [];
   document.querySelectorAll('button,a').forEach(e => {
     if (!e.getClientRects().length || e.closest('.kyb-bar') || e.closest('.kyb-stamp')) return;
+    const dt = e.closest('details'); if (dt && !dt.open && !e.closest('summary')) return;  /* とじた details の 中は 見えない（Chrome は 位置だけ 返す） */
     let p = e; while (p) { if (p.hidden) return; p = p.parentElement; }
     const q = e.getBoundingClientRect(); if (!q.width || !q.height) return;
     if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) bad.push(e.id || e.className);
@@ -188,6 +189,59 @@ def main():
             w2 = pg.evaluate("[...document.querySelectorAll('#res-more .viz-bar i.k')].map(e=>Math.round(e.getBoundingClientRect().width))")
             ok(pg.locator("#res-more .more-steps li").count() == 8 and abs(w2[1] * 4 - w2[0] * 6) <= 30 and "6L" in pg.inner_text("#res-more .viz-label"), "水の はかり分け（S24）：手順ごとに バケツの 図が 動き、最後は 9L の バケツに 6L", w2)
             shot(pg, "kuwashiku_S24.png", full=True)
+            # ---- 動く 図（scene・tiles）：天びん・川わたり・サイコロ・展開図・数のならび・図形・三角形 ----
+            def more_open(pid, step=None):
+                pg.evaluate("(id)=>Hirameki.open(id)", pid); pg.click("#btn-pass")
+                if step == "all": pg.click("#res-more .more-all")
+                elif step: [pg.click("#res-more .more-next") for _ in range(step)]
+                pg.wait_for_timeout(850)
+            def shot_more(name):
+                if TAKE:
+                    os.makedirs(SHOTS, exist_ok=True); pg.locator("#res-more").screenshot(path=os.path.join(SHOTS, name))
+            sc = "(sel)=>[...document.querySelectorAll('#res-more .viz-scene > i'+sel)].map(e=>({l:parseFloat(e.style.left),t:parseFloat(e.style.top),tr:e.style.transform,x:e.textContent,c:e.className}))"
+            more_open("S02")
+            b0 = pg.evaluate(sc, ".beam")[0]; coins0 = pg.evaluate(sc, ".coin")
+            pg.click("#res-more .more-next"); pg.wait_for_timeout(850)
+            b1 = pg.evaluate(sc, ".beam")[0]; coins1 = pg.evaluate(sc, ".coin")
+            ok(len(coins0) == 5 and "rotate(0deg)" in b0["tr"] and ("rotate(7deg)" in b1["tr"] or "rotate(-7deg)" in b1["tr"]), "天びん（S02）：1回目で 皿が かたむく", [b0["tr"], b1["tr"]])
+            ok(sum(1 for c in coins1 if c["t"] < 60) == 4 and any("cand" in c["c"] for c in coins1) and any("ok" in c["c"] for c in coins1), "天びん：コインが 皿に のり、候補（ニセモノかも）と 本物を 色で 分ける", [(c["x"], c["t"], c["c"]) for c in coins1])
+            pg.click("#res-more .more-all"); pg.wait_for_timeout(900)
+            fake = pg.evaluate(sc, ".coin.fake")
+            ok(len(fake) == 1 and fake[0]["x"] == "①" and "重い" in pg.inner_text("#res-more .viz-label"), "天びん：最後は ニセモノ 1まい（① が 重い）", fake)
+            shot_more("kuwashiku_scale.png")
+            more_open("M68", "all")
+            who = pg.evaluate(sc, ".who")
+            ok(len(who) == 6 and all(w["l"] > 70 for w in who) and pg.locator("#res-more .more-steps li").count() == 8, "川わたり（M68）：手順ごとに 岸と ボートが 動き、最後は 全員 向こう岸", [(w["x"], w["l"]) for w in who])
+            pg.click("#res-more .more-next"); pg.wait_for_timeout(900)
+            boat = pg.evaluate(sc, ".boat")[0]
+            ok(boat["l"] > 45 and "ヘビ" in pg.inner_text("#res-more .viz-label"), "川わたり：1手目で ボートが 向こうへ（ヘビと バッタ）", boat)
+            shot_more("kuwashiku_ferry.png")
+            more_open("T202", "all")
+            top = pg.evaluate(sc, ".face.top")
+            ok(all(t["x"] == "4" for t in top) and len(top) == 2, "サイコロ（T202）：5回 ころがすと 上は 4（盤の 上の サイコロと 開いた 図）", top)
+            shot_more("kuwashiku_dice.png")
+            more_open("T205", "all")
+            pair = [f["x"] for f in pg.evaluate(sc, ".face.p0")]
+            ok(sorted(pair) == ["Ｂ", "Ｆ"], "展開図（T205）：面が ならびかわり、向かいあう Ｂ と Ｆ を 同じ 色に", pair)
+            shot_more("kuwashiku_net.png")
+            more_open("Q04")
+            q0 = [b["x"] for b in pg.evaluate(sc, ".box")]
+            pg.click("#res-more .more-all"); pg.wait_for_timeout(900)
+            q1 = [b["x"] for b in pg.evaluate(sc, ".box")]; d2 = [d["x"] for d in pg.evaluate(sc, ".dif.d2:not(.off)")]
+            ok(q0[-1] == "？" and q1[-1] == "21" and len(d2) == 4, "数のならび（Q04）：差と 差の 差が 出て、最後に 答え 21", [q0, q1, d2])
+            shot_more("kuwashiku_seq.png")
+            more_open("X04", 1)
+            t1 = pg.locator("#res-more .viz-tiles > b").count(); hl1 = pg.locator("#res-more .viz-tiles > b.k").count(); tags = pg.locator("#res-more .viz-tiles em").count()
+            pg.click("#res-more .more-all"); pg.wait_for_timeout(500)
+            ok(t1 == 9 and hl1 == 3 and tags == 9 and pg.locator("#res-more .viz-tiles > b.k").count() == 1 and "五角形" in pg.inner_text("#res-more .viz-label"), "図形マトリクス（X04）：属性ごとに 行を 強調し 名前を 出す → 最後は 答えの 図", [t1, hl1, tags])
+            shot_more("kuwashiku_matrix.png")
+            more_open("T164", 2)
+            segs = pg.evaluate(sc, ".seg:not(.off)")
+            ok(len(segs) == 3 and "2つぶん" in pg.inner_text("#res-more .viz-label"), "三角形を 数える（T164）：大きさごとの 例を 赤い 線で", len(segs))
+            ok(no_overflow(pg), "動く 図：横に はみ出さない")
+            pg.emulate_media(reduced_motion="reduce"); more_open("S02")
+            ok(pg.evaluate("getComputedStyle(document.querySelector('#res-more .viz-scene > i')).transitionDuration") == "0s" and pg.locator("#res-more .viz-scene > i.coin.fake").count() == 1, "動きを へらす 設定：scene も 動かさずに 最後の こまを 出す")
+            pg.emulate_media(reduced_motion="no-preference")
             pg.emulate_media(reduced_motion="reduce"); pg.evaluate("Hirameki.open('T113')"); pg.click("#btn-pass")
             ok(pg.evaluate(vis) == 5 and pg.locator("#res-more .viz-grid i.off").count() == 50 and pg.evaluate("getComputedStyle(document.querySelector('#res-more .viz-grid i')).transitionDuration") == "0s", "動きを へらす 設定：全部の 手順と 最後の 図を 動かさずに 出す")
             pg.emulate_media(reduced_motion="no-preference")
@@ -235,7 +289,7 @@ def main():
                     more_seen += 1
             ok(not bad, "全 %d 問：正しい答えで ★3・かいせつが 出る" % len(ids), bad[:8])
             ok(not over, "全問：320px で 横に はみ出さない", over[:8])
-            ok(more_seen == len(more_ids) and more_seen >= 30 and not more_over, "「くわしく」%d 問：320px で 最後の 手順まで 進めて はみ出さない" % more_seen, more_over[:8])
+            ok(more_seen == len(more_ids) and more_seen >= 400 and not more_over, "「くわしく」%d 問：320px で 最後の 手順まで 進めて はみ出さない" % more_seen, more_over[:8])
             ok(not bar, "全問：「こたえる」が いつも 画面の中", bar[:8])
             s = stored(pg)
             ok(len(s["solved"]) == len(ids) and all(v["stars"] == 3 for v in s["solved"].values()), "全問の記録が 残る")
