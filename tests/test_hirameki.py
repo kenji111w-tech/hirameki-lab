@@ -219,6 +219,37 @@ def main():
             pg.reload(); pg.wait_for_timeout(300); ok("オフ" in pg.inner_text("#btn-sound"), "音の設定が 残る")
             ctx.close()
 
+            # ---- 8.5 ランダム ----
+            ctx, pg = page(b, base, w=320, h=568)
+            pg.click("#btn-stage"); ok(visible(pg, "#rand-box") and pg.locator("#rand-box .rand").count() == 4, "分野えらびに ランダム（まぜこぜ・かんたん・ふつう・むずかしい）")
+            ok(pg.evaluate("(()=>{const r=document.getElementById('rand-box').getBoundingClientRect();return r.left>=0&&r.right<=window.innerWidth&&[...document.querySelectorAll('#rand-box .rand')].every(b=>b.scrollWidth<=b.clientWidth+1)})()"), "ランダムの ボタンが 320px で はみ出さない")
+            ok(str(pg.evaluate("Hirameki.puzzles.length")) in pg.inner_text("#btn-rand-0") and all(str(pg.evaluate("Hirameki.puzzles.filter(p=>p.diff===%d).length" % d)) in pg.inner_text("#btn-rand-%d" % d) for d in (1, 2, 3)), "ランダムの ボタンに 問題数")
+            shot(pg, "320x568-chapters-random.png")
+            for lv in (1, 2, 3):
+                pg.click("#btn-rand-%d" % lv)
+                ok(visible(pg, "#scr-play") and pg.evaluate("Hirameki.cur().p.diff") == lv and "ランダム" in pg.inner_text("#p-name"), "ランダム（むずかしさ %d）は その むずかしさの 問題" % lv)
+                pg.click("#btn-quit"); ok(visible(pg, "#scr-chapters"), "ランダムを やめると 分野えらびへ")
+            pg.click("#btn-rand-0"); first = pg.evaluate("Hirameki.cur().p.id"); answer(pg)
+            ok(visible(pg, "#scr-result") and "ランダム" in pg.inner_text("#res-mode") and "ランダム" in pg.inner_text("#btn-next") and len(pg.inner_text("#res-ex")) > 8, "ランダム：正解 → かいせつ・「つぎの ランダム」")
+            ok(first in stored(pg)["solved"] and stored(pg)["solved"][first]["stars"] == 3, "ランダムの 正解も その問題の 記録に なる（★3）")
+            seen = [first]
+            for _ in range(12):
+                pg.click("#btn-next"); seen.append(pg.evaluate("Hirameki.cur().p.id")); pg.click("#btn-hint"); answer(pg)
+            ok(len(set(seen)) == len(seen), "ランダム：つづけて 13問、同じ問題が 出ない")
+            ok(stored(pg)["solved"][seen[-1]]["stars"] == 2, "ランダムでも ヒントで ★が へる")
+            ok(len({pg.evaluate("Hirameki.puzzles.find(p=>p.id==%s).cat" % json.dumps(i)) for i in seen}) >= 3, "ランダム：いろいろな 分野から 出る")
+            rec = stored(pg)["recent"]; ok(rec[-len(seen):] == seen and len(rec) <= 40, "さいきん 出た問題を 保存（40問まで）")
+            pg.click("#btn-res-list"); ok(visible(pg, "#scr-chapters"), "ランダムの 結果 →「ステージへ」で 分野えらび")
+            # さいきんの問題を さける：むずかしい の プールで 300回 引いても 直近の 問題は 出ない
+            r = pg.evaluate("""(()=>{const s=Hirameki.store(); const pool=Hirameki.randPool(3).map(p=>p.id); s.recent=pool.slice(0,Math.min(40,Math.floor(pool.length/2)));
+              const got=new Set(); for(let i=0;i<300;i++) got.add(Hirameki.pickRandom(3).id); return {hit:[...got].filter(id=>s.recent.includes(id)).length, kinds:got.size, alldiff:[...got].every(id=>Hirameki.puzzles.find(p=>p.id===id).diff===3)}})()""")
+            ok(r["hit"] == 0 and r["kinds"] >= 5 and r["alldiff"], "さいきん 出た問題は えらばれない", r)
+            r = pg.evaluate("(()=>{const c={1:0,2:0,3:0}; Hirameki.store().recent=[]; for(let i=0;i<400;i++) c[Hirameki.pickRandom(0).diff]++; return c})()")
+            ok(min(r.values()) >= 20, "まぜこぜは 3つの むずかしさが まざる", r)
+            ctx.close()
+            ctx, pg = page(b, base, storage=json.dumps({"tutorial": True, "recent": ["L01", "ZZZ", 5, "T01"]}))
+            ok(pg.evaluate("Hirameki.store().recent") == ["L01", "T01"], "こわれた recent は 直して 読む")
+            ctx.close()
             # ---- 9. 今日の1問 ----
             D1 = "2026-12-23T03:00:00Z"   # 日本時間 12/23 12:00
             ctx, pg = page(b, base, init=clock(D1)); id_a = pg.evaluate("Hirameki.dailyId(KyuDaily.jstDate())")

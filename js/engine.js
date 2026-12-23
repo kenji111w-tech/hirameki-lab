@@ -349,5 +349,30 @@
 
   root.HL = H;
   root.HIRAMEKI = root.HIRAMEKI || { puzzles: [] };
-  root.HIRAMEKI.add = function (list) { list.forEach(function (p) { root.HIRAMEKI.puzzles.push(p); }); };
+  /* since＝その問題が「今日の1問」に 入りはじめる日（日本時間）。書かなければ 最初の 234問と 同じ日。
+   * あとから 足す問題は、公開する日より 先の日を 書く（→ それより前の日の わりあては 変わらない） */
+  H.DAILY_FIRST = '2026-12-23';
+  root.HIRAMEKI.add = function (list, since) { list.forEach(function (p) { if (!p.since) p.since = since || H.DAILY_FIRST; root.HIRAMEKI.puzzles.push(p); }); };
+  /* 今日の1問：日付 → 問題の id。
+   *  - 「期」＝ since の日付で 区切る。ある日の わりあては、その日までに 始まった期の 問題だけで 決まる
+   *    → 問題を 足しても（since が 先の日なら）それより前の日は 1日も 変わらない。
+   *  - 最初の期（2026-12-23 だけ）は はじめの方式（hash % 数）の まま。
+   *  - 次の期からは「期の中で 全問を 1回ずつ」：id を 文字順に ならべ、期の開始日と 周回の番号から 決まる乱数で まぜて、1日 1問ずつ。 */
+  H.dailyId = function (puzzles, date) {
+    var eras = {}, era = '';
+    puzzles.forEach(function (p) { eras[p.since || H.DAILY_FIRST] = 1; });
+    Object.keys(eras).sort().forEach(function (e) { if (e <= date) era = e; });
+    if (!era) era = Object.keys(eras).sort()[0];
+    var pool = puzzles.filter(function (p) { return (p.since || H.DAILY_FIRST) <= era; }).map(function (p) { return p.id; }).sort();
+    if (era === H.DAILY_FIRST) return pool[H.hash('hirameki-daily-' + date) % pool.length];
+    var day = Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(era + 'T00:00:00Z')) / 864e5);
+    if (!(day >= 0)) day = 0;
+    var lap = Math.floor(day / pool.length), k = day % pool.length;
+    function lapOrder(n) {
+      var o = H.shuffle(pool, H.rng(H.hash('hirameki-era-' + era + '-' + n)));
+      if (n > 0 && pool.length > 2) { var prev = H.shuffle(pool, H.rng(H.hash('hirameki-era-' + era + '-' + (n - 1)))); if (prev[pool.length - 1] === o[0]) { var t = o[0]; o[0] = o[1]; o[1] = t; } } // 周回の つなぎ目で 2日 つづけて 同じ問題に しない
+      return o;
+    }
+    return lapOrder(lap)[k];
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

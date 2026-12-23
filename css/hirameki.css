@@ -169,3 +169,14 @@ svg.tile { width: 100%; height: 100%; display: block; }
   .p-bar .btn.primary { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) { .shake { animation: none; } }
+
+/* ランダム（分野えらびの 上） */
+.rand-box { background: var(--kyu-panel, #fff); border: 3px solid var(--kyu-ink, #18213A); border-radius: 18px; padding: 10px 12px 12px; }
+.rand-head b { font-size: 19px; font-weight: 900; margin-right: 8px; }
+.rand-head span { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.rand-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.rand-row .btn.rand { flex-direction: column; padding: 8px 0; min-width: 0; letter-spacing: 0; font-size: 14px; font-weight: 900; min-height: 52px; line-height: 1.2; white-space: nowrap; }
+.rand-row .btn.rand small { display: block; font-size: 11px; font-weight: 700; opacity: .8; }
+#btn-rand-0 { background: var(--accent); }
+@media (max-width: 400px) { .rand-row .btn.rand { font-size: 13px; } }
+@media (max-width: 350px) { .rand-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rand-row .btn.rand { font-size: 15px; min-height: 46px; padding: 6px 0; } .rand-box { padding: 8px 10px 10px; } }

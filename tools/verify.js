@@ -118,6 +118,35 @@ for (const p of P) {
   if (errs.length) errs.forEach(m => fail(p, m));
   else { count[p.cat] = count[p.cat] || { hand: 0, family: 0 }; count[p.cat][(p.kind && p.kind !== 'fermi') ? 'family' : 'hand']++; if (verbose) console.log('OK  ' + p.id + '  ' + p.title); }
 }
+/* ---------- 今日の1問の わりあてが 動いていないか（tests/daily_golden.json と くらべる） ----------
+ * 書き直す：node tools/verify.js --daily-golden（新しい since の期を 足したときだけ。前の期の日は 変わらないことを 先に確かめる） */
+(function () {
+  const gp = path.join(root, 'tests/daily_golden.json');
+  const eras = [...new Set(P.map(p => p.since || H.DAILY_FIRST))].sort();
+  const dayStr = i => new Date(Date.parse(H.DAILY_FIRST + 'T00:00:00Z') + i * 864e5).toISOString().slice(0, 10);
+  const days = {}; for (let i = 0; i < 800; i++) days[dayStr(i)] = H.dailyId(P, dayStr(i));
+  const D = { id: 'daily' };
+  // 1) 期の区切りより前の日は、あとの期の問題を 全部 ぬいても 同じ
+  eras.slice(1).forEach(e => { const older = P.filter(p => (p.since || H.DAILY_FIRST) < e); for (let i = 0; dayStr(i) < e; i++) if (H.dailyId(older, dayStr(i)) !== days[dayStr(i)]) { fail(D, e + ' より前の日 ' + dayStr(i) + ' が 新しい問題で 変わる'); break; } });
+  // 2) 2つ目の期からは 1周の間 同じ問題が 出ない・2日つづけて 同じに ならない
+  const lastEra = eras[eras.length - 1];
+  if (lastEra !== H.DAILY_FIRST) { const seen = {}; let n = 0; for (let i = 0; i < 800 && n < P.length; i++) { const d = dayStr(i); if (d < lastEra) continue; if (seen[days[d]]) { fail(D, d + ' で 1周の とちゅうに 同じ問題 ' + days[d]); break; } seen[days[d]] = 1; n++; } }
+  for (let i = 1; i < 800; i++) if (dayStr(i) >= (eras[1] || '9999') && days[dayStr(i)] === days[dayStr(i - 1)]) fail(D, dayStr(i) + ' が 前の日と 同じ問題');
+  // 3) 保存してある わりあてと 同じ（保存したときに なかった期の 開始日より 前の日は 全部）
+  if (process.argv.includes('--daily-golden')) {
+    if (fs.existsSync(gp)) { const old = JSON.parse(fs.readFileSync(gp, 'utf8')); const cut = eras.find(e => !old.eras.includes(e)) || (process.argv.includes('--force') ? '' : '9999'); for (const d in old.days) if (d < cut && old.days[d] !== days[d]) { console.log('NG  前の期の日 ' + d + ' が 変わるので 書き直さない（' + old.days[d] + ' → ' + days[d] + '）'); process.exit(1); } }
+    fs.writeFileSync(gp, JSON.stringify({ eras, count: P.length, days }, null, 0).replace(/","/g, '",\n"') + '\n'); console.log('tests/daily_golden.json を 書きました（' + eras.join(' / ') + '）');
+  } else if (!fs.existsSync(gp)) fail(D, 'tests/daily_golden.json が ない（--daily-golden で 作る）');
+  else {
+    const old = JSON.parse(fs.readFileSync(gp, 'utf8'));
+    const cut = eras.find(e => !old.eras.includes(e)) || '9999';
+    let bad = 0, first = '';
+    for (const d in old.days) if (d < cut && old.days[d] !== days[d]) { bad++; first = first || d + '：' + old.days[d] + ' → ' + days[d]; }
+    if (bad) fail(D, '今日の1問の わりあてが ' + bad + '日ぶん 変わった（' + first + '）。問題を 足すときは 新しい since（公開日より 先の日）を つける。わざと 変えたなら --daily-golden --force');
+    else if (cut !== '9999') fail(D, '新しい期 ' + cut + ' が ある。前の日は 同じ。node tools/verify.js --daily-golden で 保存しなおす');
+  }
+  console.log('今日の1問：期 ' + eras.join(' / ') + '・' + H.DAILY_FIRST + ' → ' + days[H.DAILY_FIRST]);
+})();
 console.log('\n分野ごとの数（手作り / 規則から作る）');
 let tot = 0, hand = 0;
 for (const c of CATS) { const k = count[c] || { hand: 0, family: 0 }; tot += k.hand + k.family; hand += k.hand; console.log('  ' + c.padEnd(8) + String(k.hand).padStart(4) + ' /' + String(k.family).padStart(4)); }
