@@ -1,0 +1,58 @@
+# キュッポのひらめきラボ — 作業メモ（問題を 足す人へ）
+
+## つくり
+- `index.html`・`css/hirameki.css`（＋共通の `css/kyu-ui.css`）・`js/app.js`（画面と進行）・`js/engine.js`（問題の部品・ソルバー。ブラウザと node の両方）・`js/sound.js`・`js/kyu-daily.js`（日付・結果の画像）
+- 問題：`js/puzzles/*.js`。どのファイルも `HIRAMEKI.add([...])` で 足すだけ。**新しいファイルを 作ったら `index.html` の `<script>` に 足す**（verify.js は フォルダの中を 全部 読む）。
+- 検証：`node tools/verify.js`（`-v` で 1問ずつ表示）。テスト：`python3 tests/test_hirameki.py`（全問を 画面で 解く）。
+- アイコン：`python3 tools/make_icons.py`（`tools/icon.html`）。
+
+## 問題の 形（共通）
+`id`（重ならない。頭文字で 分野：L 論理 / S 天びん / M 移動 / T ひらめき / A 数理 / F 概算 / Q 数列 / O 仲間はずれの数 / X マトリクス / G 図形のならび / D 仲間はずれの図）、
+`cat`（seq / matrix / logic / scale / move / lateral / math / fermi）、`diff`（1〜3）、`title`、`hints`（1〜2）、`ex`（かいせつ）。
+一覧での順番は「diff の小さい順 → ファイルに 書いた順」。**とちゅうに 足すと 番号が ずれる**（記録は id で 持つので 消えないが、「今日の1問」の わりあては 変わる）。
+
+### 手作り（logic / scale / move / lateral / math）
+```js
+{ id, cat, diff, title, q: '問題文（\n で 改行）',
+  type: 'choice', choices: [...], keys: [...]（省略可。check の返す値と くらべる 機械用の名前）, answer: 正解の番号,
+  // または type: 'number', answer: 整数（0以上・6けたまで）, unit: '回', digits: 3（0 から始まる番号用）
+  // または type: 'order', items: [...], answer: [items の番号を 正しい順に],
+  fig: { grid: [4, 3] } | { slide: [3, 2] } | { tri6: 1 }（図。足すなら app.js の figHTML に）,
+  hints: [...], ex: '…',
+  check: function (H) { /* 総当たり・探索で 答えを 出して 返す。answer を 見ては いけない */ } }
+```
+`check` で 使える 部品（`js/engine.js`）：
+- `H.product({a:[..], b:[..]})`・`H.perms([..])`・`H.ranks(['A','B',..])`（名前→順位。`w._order`＝順位順の名前）・`H.range(a,b)`
+- `H.unique(worlds, [条件…], ask)`：条件を みたす 世界で `ask` の値が 1つだけ → その値（0こ・2こ以上は 例外）。**答えが 1つに 決まる 証明**。
+- `H.say(worlds, view, prop, knows)`：「わかる／わからない」と 言った → 世界を しぼる（ぼうし・おでこの数の 問題）
+- `H.bfs(start, next, goal, limit)`：最少手数（川わたり・水の はかり分け・ボタン操作）。できないときは −1
+- `H.weighMin(n, 'heavy'|'light'|'either', 本物の数, 重い軽いも当てるか)`：天びんの 最少回数（n は 9 くらいまで）
+- `H.sortMin(n, goal)`：くらべる 最少回数（n は 4 まで が 軽い）
+
+よい問題の めやす：①問題文だけで 条件が 全部 わかる ②答えが 数・選択で 1つ ③「思いこみ」が 1つ あり、かいせつで なっとく できる
+④よく知られた問題を そのまま 写さない（型は 使ってよい。数・設定・たずね方を 変える）⑤「IQ」と 書かない。
+
+### 数のならび（`js/puzzles/seq.js`）
+`S(id, diff, rule, show, answer, hint, ex)`。rule は `HL.seq` の 規則：
+arith(a,d) geom(a,r) quad(a,d,dd) cubic fib(a,b) trib prod muladd(a,m,c) alt(a1,d1,a2,d2) altops(a,[['*',2],['+',3]]) sq(k) cube(k) tri primes(k) primesq diffprimes(a) digsum(a) npow2 fact nn1(k) pow fibsq。
+新しい規則は `HL.seq` に case を 足す。検証は「見せた数に 合う かんたんな規則（`HL.seqFits`）が 別の数を 出さないか」。出たら 見せる数を ふやすか 数を 変える。
+仲間はずれの数：`O(id, diff, [5つの数], '性質の名前', 正解の番号, hint, ex)`。性質は `HL.numProps`。ほかの性質で 別の数が 仲間はずれに なると NG（/tmp で 乱数さがしを すると 早い）。
+
+### 図形（`js/puzzles/matrix.js`）
+タイルの属性：`s` 形 / `n` 個数(1〜6) / `f` ぬり(0,1,2) / `r` 向き(0〜7) / `b` 線8本のビット / `d` 点9つのビット / `p` 黒い点の位置(0〜7) / `q` 白い点の位置。
+- マトリクス `M(id, diff, {属性: 規則}, hint, ex)`：`['const',v]` `['row',[3]]` `['col',[3]]` `['latin',[3],±1]` `['prog',base,dr,dc,mod]` `['rowop'|'colop','xor'|'or'|'and'|'add'|'sub',[[a,b]×3]]`
+- ならび `G(id, diff, {属性: ['const',v]|['prog',base,step,mod]|['cycle',[..]]}, hint, ex)`
+- 仲間はずれ `D(id, diff, [タイル…], 正解の番号, hint, ex)`
+選択肢は id から 決まった乱数で 自動で 作る（id を 変えると 選択肢も 変わる）。`p` と `q` が 同じ位置に ならないように（検証で NG に なる）。
+xor の問題は、1・2行目の どこかで 線が 重なるように（重ならないと or でも 読めて NG）。
+
+### 概算（`js/puzzles/fermi.js`）
+`F({id, diff, title, q, unit, value, model:[[ことば, 数]…], truth（実際の値・あれば）, hints, ex})`。選択肢は value の 1/100〜100倍（10倍きざみ）。`labels` で 書きかえ可。
+実際の値が ある ものは 出どころを 確かめてから（統計は 年で 変わる）。
+
+## 決めたこと・気をつけること
+- 記録のキーは `hirameki.v1` だけ。ポータルの 許可リストは `hirameki.` の頭。
+- 今日の1問＝`id を 文字順に ならべた一覧[ hash('hirameki-daily-'+日付) % 数 ]`。問題を 足すと 先の日の わりあては 変わる（その日の とちゅうの人は 保存した id の まま）。
+- 刻印：問題の画面は `data-kyuppo-play` で 隠す。ほかは キット 1.2.0 が よける。
+- 問題数を 変えたら：`index.html` の description、ポータルの `catalog.json` の desc（「169問」）を 直す。
+- まだ：BGM／英語／川わたりを 実際に 動かす画面。
