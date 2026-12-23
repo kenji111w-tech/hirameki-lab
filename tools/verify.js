@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+/* すべての問題を 機械で確かめる： node tools/verify.js [-v]
+ *  - 手作りの問題：check(H) が 総当たり・探索で出した答え（1つに決まらなければ 例外）＝ answer
+ *  - 数列：規則から作った次の数 ＝ answer。「よくある かんたんな規則」(HL.seqFits) が 別の答えを出さない
+ *  - 図形マトリクス・図形の並び：規則から作った答えが 選択肢に ちょうど1つ。属性ごとの よくある規則が 別の値を出さない
+ *  - 仲間はずれ：性質のライブラリで 1つだけ ちがうものが 答えだけ
+ *  - 概算：モデルの かけ算 ≒ 答え。選択肢は 10倍きざみで、いちばん近いのが 答え
+ *  - 共通：ID が ちがう・文章・ヒント1〜2・解説あり・選択肢に 同じものがない・正解が ちょうど1つ */
+'use strict';
+const path = require('path'), fs = require('fs');
+const root = path.join(__dirname, '..');
+require(path.join(root, 'js/engine.js'));
+fs.readdirSync(path.join(root, 'js/puzzles')).filter(f => f.endsWith('.js')).sort().forEach(f => require(path.join(root, 'js/puzzles', f)));
+const H = globalThis.HL, P = globalThis.HIRAMEKI.puzzles;
+const verbose = process.argv.includes('-v');
+const CATS = ['seq', 'matrix', 'logic', 'scale', 'move', 'lateral', 'math', 'fermi'];
+let ng = 0; const ids = {}, count = {}, t0 = Date.now();
+function fail(p, msg) { ng++; console.log('NG  ' + p.id + '  ' + msg); }
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+for (const p of P) {
+  const errs = [];
+  const E = m => errs.push(m);
+  if (ids[p.id]) E('ID が 重なっている'); ids[p.id] = 1;
+  if (!CATS.includes(p.cat)) E('cat が 不明: ' + p.cat);
+  if (![1, 2, 3].includes(p.diff)) E('diff は 1〜3');
+  if (!p.title) E('title なし');
+  if (!p.ex || p.ex.length < 8) E('解説なし');
+  if (!Array.isArray(p.hints) || p.hints.length < 1 || p.hints.length > 2) E('ヒントは 1〜2');
+  if (/IQ/i.test(JSON.stringify([p.title, p.q, p.ex, p.hints]))) E('「IQ」という言葉は 使わない');
+  try {
+    const kind = p.kind || 'hand';
+    if (kind === 'seq') {
+      const t = H.seq(p.rule, p.show + 1), ans = t[p.show], shown = t.slice(0, p.show);
+      if (p.answer !== ans) E('answer ' + p.answer + ' ≠ 規則の次の数 ' + ans);
+      if (!Number.isInteger(ans) || ans < 0 || ans > 999999) E('答えが 入力できない数');
+      const fits = H.seqFits(shown), bad = fits.filter(f => f.next !== ans);
+      if (bad.length) E('別の かんたんな規則でも 読める: ' + bad.map(f => f.name + '→' + f.next).join(', '));
+      if (verbose) console.log('    ' + p.id, shown.join(','), '→', ans, fits.map(f => f.name).join('/'));
+    } else if (kind === 'matrix') {
+      const m = H.matrix(p);
+      const keys = m.choices.map(H.tileKey);
+      if (new Set(keys).size !== keys.length) E('選択肢が 重なっている');
+      if (keys.filter(k => k === H.tileKey(m.ans)).length !== 1 || keys[m.answer] !== H.tileKey(m.ans)) E('正解の選択肢が ちょうど1つ ではない');
+      if (m.choices.length !== 6) E('選択肢が 6つ ではない');
+      const full = new Set(m.full.map(H.tileKey)); // 見えている8マスと 答えが 同じでも よい
+      for (const k of Object.keys(p.attrs)) {
+        const g = [0, 1, 2].map(r => [0, 1, 2].map(c => m.full[r * 3 + c][k]));
+        const mod = (k === 'r' || k === 'p' || k === 'q') ? 8 : 0;
+        const fits = H.matrixFits(g, mod);
+        if (p.attrs[k][0] !== 'const' && !fits.length) E('属性 ' + k + ' が ライブラリの どの規則でも 読めない');
+        const bad = fits.filter(f => f.v !== m.ans[k]);
+        if (bad.length) E('属性 ' + k + ' が 別の規則でも 読める: ' + bad.map(f => f.name + '→' + f.v).join(', '));
+      }
+    } else if (kind === 'figseq') {
+      const m = H.figseq(p);
+      const keys = m.choices.map(H.tileKey);
+      if (new Set(keys).size !== keys.length) E('選択肢が 重なっている');
+      if (keys.filter(k => k === H.tileKey(m.ans)).length !== 1 || keys[m.answer] !== H.tileKey(m.ans)) E('正解の選択肢が ちょうど1つ ではない');
+      for (const k of Object.keys(p.attrs)) {
+        const vals = m.tiles.map(t => t[k]);
+        const mod = (k === 'r' || k === 'p' || k === 'q') ? 8 : 0;
+        const fits = H.figseqFits(vals, mod);
+        if (!fits.length) E('属性 ' + k + ' が どの規則でも 読めない');
+        const bad = fits.filter(f => f.v !== m.ans[k]);
+        if (bad.length) E('属性 ' + k + ' が 別の規則でも 読める: ' + bad.map(f => f.name + '→' + f.v).join(', '));
+      }
+    } else if (kind === 'oddnum') {
+      const res = H.oddOut(p.nums);
+      const idxs = new Set(Object.values(res));
+      if (res[p.prop] !== p.answer) E('性質「' + p.prop + '」で 1つだけ ちがうのは ' + res[p.prop] + '（answer ' + p.answer + '）');
+      if (idxs.size !== 1) E('ほかの性質でも 仲間はずれが 作れる: ' + JSON.stringify(res));
+      if (new Set(p.nums).size !== p.nums.length) E('同じ数がある');
+    } else if (kind === 'oddfig') {
+      const lone = new Set();
+      const ks = Object.keys(p.tiles[0]);
+      for (const k of ks) {
+        const cnt = {}; p.tiles.forEach(t => { cnt[t[k]] = (cnt[t[k]] || 0) + 1; });
+        const vs = Object.keys(cnt);
+        if (vs.length === p.tiles.length) continue; // 全部ちがう → 手がかりにならない
+        p.tiles.forEach((t, i) => { if (cnt[t[k]] === 1) lone.add(i); });
+      }
+      if (!(lone.size === 1 && lone.has(p.answer))) E('1つだけ ちがうタイルが 答えだけ ではない: ' + [...lone]);
+      if (new Set(p.tiles.map(H.tileKey)).size !== p.tiles.length) E('同じタイルがある');
+    } else if (kind === 'fermi') {
+      const prod = p.model.reduce((a, m) => a * m[1], 1);
+      const ratio = prod / p.value;
+      if (ratio < 0.5 || ratio > 2) E('モデルの積 ' + prod + ' と 答え ' + p.value + ' が はなれている');
+      for (let i = 1; i < p.choices.length; i++) if (Math.abs(p.choices[i] / p.choices[i - 1] - 10) > 1e-9) E('選択肢が 10倍きざみ ではない');
+      let best = 0; p.choices.forEach((c, i) => { if (Math.abs(Math.log10(c / prod)) < Math.abs(Math.log10(p.choices[best] / prod))) best = i; });
+      if (best !== p.answer || p.choices[p.answer] !== p.value) E('いちばん近い選択肢 ' + best + ' ≠ answer ' + p.answer);
+      if (p.truth) { const r = p.truth / p.value; if (r < 0.34 || r > 3) E('実際の値 ' + p.truth + ' と けたが ちがう'); }
+      if (!p.q || !p.unit) E('q / unit なし');
+    } else {
+      if (!p.q || p.q.length < 15) E('問題文なし');
+      if (typeof p.check !== 'function') E('check なし');
+      else {
+        const v = p.check(H);
+        if (p.type === 'choice') {
+          const keys = p.keys || p.choices;
+          if (new Set(p.choices).size !== p.choices.length || new Set(keys).size !== keys.length) E('選択肢が 重なっている');
+          const hit = keys.map((k, i) => String(k) === String(v) ? i : -1).filter(i => i >= 0);
+          if (hit.length !== 1) E('check の答え「' + v + '」が 選択肢に ちょうど1つ ではない');
+          else if (hit[0] !== p.answer) E('answer ' + p.answer + ' ≠ check の答え ' + hit[0] + '（' + v + '）');
+        } else if (p.type === 'number') {
+          if (v !== p.answer) E('answer ' + p.answer + ' ≠ check の答え ' + v);
+          if (!Number.isInteger(p.answer) || p.answer < 0) E('答えが 入力できない数');
+        } else if (p.type === 'order') {
+          const ord = p.answer.map(i => p.items[i]);
+          if (!eq(ord, v)) E('answer ' + ord + ' ≠ check の答え ' + v);
+          if (new Set(p.answer).size !== p.items.length) E('order の answer が 並べかえ ではない');
+        } else E('type が 不明: ' + p.type);
+      }
+    }
+  } catch (e) { E('例外: ' + e.message); }
+  if (errs.length) errs.forEach(m => fail(p, m));
+  else { count[p.cat] = count[p.cat] || { hand: 0, family: 0 }; count[p.cat][(p.kind && p.kind !== 'fermi') ? 'family' : 'hand']++; if (verbose) console.log('OK  ' + p.id + '  ' + p.title); }
+}
+console.log('\n分野ごとの数（手作り / 規則から作る）');
+let tot = 0, hand = 0;
+for (const c of CATS) { const k = count[c] || { hand: 0, family: 0 }; tot += k.hand + k.family; hand += k.hand; console.log('  ' + c.padEnd(8) + String(k.hand).padStart(4) + ' /' + String(k.family).padStart(4)); }
+console.log('\n' + P.length + ' 問中 ' + (P.length - new Set([]).size - 0) + ' 問を確かめ、NG ' + ng + ' 件。OK ' + tot + ' 問（手作り ' + hand + '）。' + (Date.now() - t0) + 'ms');
+process.exit(ng ? 1 : 0);
