@@ -217,12 +217,80 @@
     $('p-diff').textContent = '★'.repeat(p.diff) + '☆'.repeat(3 - p.diff);
     $('p-title').textContent = p.title; $('p-q').textContent = v.q; $('p-fig').innerHTML = v.fig;
     $('p-msg').textContent = ''; $('btn-giveup').hidden = true; $('btn-hint').hidden = false;
-    renderHints(); renderAnswer(); updateBar();
+    renderHints(); renderAnswer(); updateBar(); renderSim();
     show('scr-play'); $('p-body').scrollTop = 0;
     clearInterval(timer); timer = setInterval(tick, 500); tick();
     if (!store.seen[p.id]) { store.seen[p.id] = 1; }
     if (mode === 'daily') saveDailyProgress();
     save();
+  }
+  /* ---------- うごかして ためす（js/sims.js の 表に ある 問題だけ） ---------- */
+  var SIMS = window.HIRAMEKI.sims || {};
+  function simStart(c) {
+    if (c.kind === 'ferry') return { n: 0, side: 0, pos: c.items.map(function () { return 0; }), boat: [], msg: '', done: false }; // pos：0 こちら岸・1 向こう岸。boat：ボートに のせた ものの 番号
+    if (c.kind === 'bridge') return { n: 0, side: 0, pos: c.times.map(function () { return 0; }), sel: [], msg: '', done: false };
+    return { n: 0, v: c.init.slice(), msg: '', done: false };
+  }
+  function simAct(c, st, act, i, j) {
+    if (act === 'reset') return simStart(c);
+    st.msg = '';
+    if (c.kind === 'ferry') {
+      if (act === 'pick') { var k = st.boat.indexOf(i); if (k >= 0) st.boat.splice(k, 1); else if (st.pos[i] === st.side) { if (st.boat.length >= c.cap) st.msg = 'ボートに のせられるのは ' + c.cap + 'つ まで'; else st.boat.push(i); } }
+      else if (act === 'go') {
+        var stay = c.items.map(function (_, t) { return st.pos[t] === st.side && st.boat.indexOf(t) < 0; }), why = '';
+        c.bad.forEach(function (b, t) { if (stay[b[0]] && stay[b[1]] && !why) why = c.why[t]; });
+        if (why) { st.msg = 'あぶない！ ' + why; return st; }
+        st.boat.forEach(function (t) { st.pos[t] = 1 - st.side; }); st.boat = []; st.side = 1 - st.side; st.n++;
+        if (st.pos.every(function (x) { return x === 1; })) { st.done = true; st.msg = 'ぜんぶ わたれた！ ボートが わたったのは ' + st.n + '回'; }
+      }
+    } else if (c.kind === 'bridge') {
+      if (act === 'pick') { var q = st.sel.indexOf(i); if (q >= 0) st.sel.splice(q, 1); else if (st.pos[i] === st.side) { if (st.sel.length >= c.cap) st.msg = '1度に わたれるのは ' + c.cap + '人 まで'; else st.sel.push(i); } }
+      else if (act === 'go') {
+        if (!st.sel.length) { st.msg = c.light + 'を 持って わたる 人を えらぼう'; return st; }
+        st.n += Math.max.apply(null, st.sel.map(function (t) { return c.times[t]; })); st.sel.forEach(function (t) { st.pos[t] = 1 - st.side; }); st.sel = []; st.side = 1 - st.side;
+        if (st.pos.every(function (x) { return x === 1; })) { st.done = true; st.msg = '全員 わたれた！ かかった 時間は ' + st.n + '分'; }
+      }
+    } else {
+      var before = st.v.join(',');
+      if (act === 'fill' && c.tap) st.v[i] = c.caps[i];
+      else if (act === 'empty' && c.tap) st.v[i] = 0;
+      else if (act === 'pour') { var m = Math.min(st.v[i], c.caps[j] - st.v[j]); st.v[i] -= m; st.v[j] += m; }
+      if (st.v.join(',') !== before) st.n++; else st.msg = '水の 量は 変わらない';
+      var ok = c.goal ? (c.goal[0] < 0 ? st.v.indexOf(c.goal[1]) >= 0 : st.v[c.goal[0]] === c.goal[1]) : c.goal2 ? st.v.filter(function (x) { return x === c.goal2; }).length === 2 : false;
+      if (ok) { st.done = true; st.msg = 'できた！ ここまで ' + st.n + '回'; }
+    }
+    return st;
+  }
+  function simHTML(c, st) {
+    var o = '', chip = function (cls, act, i, label, on) { return '<button class="sim-chip' + (cls ? ' ' + cls : '') + (on ? ' on' : '') + '" data-act="' + act + '" data-i="' + i + '">' + label + '</button>'; };
+    if (c.kind === 'ferry' || c.kind === 'bridge') {
+      var fer = c.kind === 'ferry', names = fer ? c.items : c.times.map(function (t) { return t + '分'; }), picked = fer ? st.boat : st.sel;
+      var bank = function (side) {
+        var h = '<div class="sim-bank' + (st.side === side ? ' here' : '') + '"><small>' + (side ? '向こう岸' : 'こちら岸') + (st.side === side ? '（' + (fer ? c.who + 'と ボート' : c.light) + '）' : '') + '</small><div class="sim-row">';
+        names.forEach(function (nm, i) { if (st.pos[i] === side && (!fer || picked.indexOf(i) < 0)) h += chip('', 'pick', i, esc(nm), !fer && picked.indexOf(i) >= 0); });
+        return h + '</div></div>';
+      };
+      o += bank(0);
+      if (fer) { o += '<div class="sim-boat"><small>ボート（' + esc(c.who) + '＋' + c.cap + 'つ まで）</small><div class="sim-row">'; picked.forEach(function (i) { o += chip('', 'pick', i, esc(names[i]), true); }); o += '</div></div>'; }
+      o += bank(1);
+      o += '<div class="sim-foot"><span class="sim-count">' + (fer ? 'わたった 回数 <b>' + st.n + '</b> 回' : 'かかった 時間 <b>' + st.n + '</b> 分') + '</span><button class="btn small" data-act="go"' + (st.done ? ' disabled' : '') + '>' + (st.side ? '← もどる' : 'わたる →') + '</button><button class="btn small" data-act="reset">さいしょから</button></div>';
+    } else {
+      o += '<div class="sim-jugs">';
+      c.caps.forEach(function (cap, i) {
+        o += '<div class="sim-jug"><div class="sim-tank"><i style="height:' + (100 * st.v[i] / cap) + '%"></i><b>' + st.v[i] + '</b></div><small>' + cap + 'L の 入れもの</small>';
+        if (c.tap) o += '<button class="sim-chip" data-act="fill" data-i="' + i + '">くむ</button><button class="sim-chip" data-act="empty" data-i="' + i + '">すてる</button>';
+        c.caps.forEach(function (cap2, j) { if (i !== j) o += '<button class="sim-chip" data-act="pour" data-i="' + i + '" data-j="' + j + '">' + cap2 + 'L へ</button>'; });
+        o += '</div>';
+      });
+      o += '</div><div class="sim-foot"><span class="sim-count">操作 <b>' + st.n + '</b> 回</span><button class="btn small" data-act="reset">さいしょから</button></div>';
+    }
+    return o + '<p class="sim-msg' + (st.done ? ' ok' : '') + '" id="sim-msg" aria-live="polite">' + esc(st.msg) + '</p>';
+  }
+  function renderSim() {
+    var c = cur && SIMS[cur.p.id], box = $('p-sim'); if (!box) return;
+    box.hidden = !c; if (!c) { box.innerHTML = ''; return; }
+    if (!cur.sim) cur.sim = { open: false, st: simStart(c) };
+    box.innerHTML = '<button class="btn small sim-toggle" id="sim-toggle" aria-expanded="' + cur.sim.open + '">' + (cur.sim.open ? 'とじる ▲' : 'うごかして ためす ▼') + '</button>' + (cur.sim.open ? '<div class="sim-panel" id="sim-panel">' + simHTML(c, cur.sim.st) + '<p class="sim-note">ここは 練習用。答えは 下に 入力してね（★には 関係しません）。</p></div>' : '');
   }
   function saveDailyProgress() { store.daily = { date: KD.jstDate(), id: cur.p.id, hints: cur.hints, miss: cur.miss, bad: cur.bad.slice(), done: false, ok: false, stars: 0, ms: Math.round(elapsed()) }; save(); }
   function renderHints() {
@@ -395,6 +463,13 @@
   $('btn-list-back').onclick = function () { SND.tap(); renderChapters(); show('scr-chapters'); };
   $('btn-rec-back').onclick = function () { SND.tap(); goTitle(); };
   $('btn-quit').onclick = function () { SND.tap(); quit(); };
+  $('p-sim').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null; if (!b || !cur || !cur.sim) return;
+    var c = SIMS[cur.p.id]; if (!c) return;
+    if (b.id === 'sim-toggle') { cur.sim.open = !cur.sim.open; SND.tap(); renderSim(); return; }
+    var act = b.dataset.act; if (!act) return;
+    cur.sim.st = simAct(c, cur.sim.st, act, +b.dataset.i, +b.dataset.j); SND.tap(); renderSim();
+  });
   $('btn-hint').onclick = useHint;
   $('btn-answer').onclick = submit;
   $('btn-giveup').onclick = function () { if (cur && !cur.done) finish(false, false); };
@@ -419,7 +494,7 @@
   /* テスト・デバッグ用 */
   window.Hirameki = {
     puzzles: ALL, cats: CATS, store: function () { return store; }, view: view, dailyId: dailyId, cur: function () { return cur; }, last: function () { return lastResult; },
-    open: function (id, mode) { startPuzzle(BY_ID[id], mode || 'stage'); }, fmtNum: fmtNum, pickRandom: pickRandom, startRandom: startRandom, randPool: randPool
+    open: function (id, mode) { startPuzzle(BY_ID[id], mode || 'stage'); }, fmtNum: fmtNum, pickRandom: pickRandom, startRandom: startRandom, randPool: randPool, sims: SIMS, simStart: simStart, simAct: simAct
   };
   goTitle();
 })();

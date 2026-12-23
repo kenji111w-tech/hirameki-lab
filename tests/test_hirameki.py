@@ -250,6 +250,44 @@ def main():
             ctx, pg = page(b, base, storage=json.dumps({"tutorial": True, "recent": ["L01", "ZZZ", 5, "T01"]}))
             ok(pg.evaluate("Hirameki.store().recent") == ["L01", "T01"], "こわれた recent は 直して 読む")
             ctx.close()
+            # ---- 8.7 うごかして ためす ----
+            ctx, pg = page(b, base, w=320, h=568)
+            sim = lambda sel: pg.click("#p-sim " + sel)
+            chipc = lambda name: pg.click('#p-sim .sim-chip:text-is("%s")' % name)
+            pg.evaluate("Hirameki.open('L01')"); ok(not visible(pg, "#p-sim"), "ふつうの問題には「うごかして ためす」が 出ない")
+            pg.evaluate("Hirameki.open('M20')"); ok(visible(pg, "#sim-toggle") and not visible(pg, "#sim-panel"), "川わたりの問題に「うごかして ためす」（はじめは とじている）")
+            sim("#sim-toggle"); ok(visible(pg, "#sim-panel") and pg.locator("#p-sim .sim-bank").count() == 2, "ひらくと 岸と ボート")
+            chipc("イヌ"); sim('[data-act="go"]'); ok("あぶない" in pg.inner_text("#sim-msg") and "0" in pg.inner_text("#p-sim .sim-count"), "ネコと カナリアを 残すと 止められる", pg.inner_text("#sim-msg"))
+            chipc("ネコ"); ok("まで" in pg.inner_text("#sim-msg"), "ボートに のせすぎは できない")
+            sim('[data-act="reset"]')
+            for name in ("ネコ", None, "イヌ", None, "カナリア"):
+                if name: chipc(name)
+                sim('[data-act="go"]')
+            ok("5回" in pg.inner_text("#sim-msg") and "わたれた" in pg.inner_text("#sim-msg"), "5回で 全部 わたせる", pg.inner_text("#sim-msg"))
+            ok(no_overflow(pg), "320px：うごかして ためす（川わたり）が はみ出さない"); shot(pg, "320x568-sim-ferry.png")
+            ok(pg.locator("#btn-answer").count() == 1 and stored(pg)["solved"] == {}, "ためしても 答えには ならない（自分で 入力する）")
+            pg.evaluate("Hirameki.open('M23')"); sim("#sim-toggle")
+            for names in (("1分", "3分"), ("1分",), ("8分", "12分"), ("3分",), ("1分", "6分"), ("1分",), ("1分", "3分")):
+                for nm in names: chipc(nm)
+                sim('[data-act="go"]')
+            ok("29分" in pg.inner_text("#sim-msg"), "つり橋：かいせつの 手順で 29分", pg.inner_text("#sim-msg")); ok(no_overflow(pg), "320px：つり橋が はみ出さない"); shot(pg, "320x568-sim-bridge.png")
+            pg.evaluate("Hirameki.open('S23')"); sim("#sim-toggle")
+            for sel in ('[data-act="fill"][data-i="0"]', '[data-act="pour"][data-i="0"]', '[data-act="fill"][data-i="0"]', '[data-act="pour"][data-i="0"]'): sim(sel)
+            ok("4回" in pg.inner_text("#sim-msg") and "できた" in pg.inner_text("#sim-msg"), "バケツ：4回で 2L", pg.inner_text("#sim-msg")); ok(no_overflow(pg), "320px：バケツが はみ出さない"); shot(pg, "320x568-sim-jugs.png")
+            pg.evaluate("Hirameki.open('S09')"); sim("#sim-toggle"); ok(pg.locator('#p-sim [data-act="fill"]').count() == 0 and pg.locator('#p-sim [data-act="pour"]').count() == 6, "3つの 入れもの：移す だけ"); ok(no_overflow(pg), "320px：3つの 入れものが はみ出さない")
+            # 表の 設定が 問題の 答えと 合う（設定の まちがい さがし）：全部の sim を 幅優先で 解いて、問題の answer と くらべる
+            r = pg.evaluate("""(()=>{const out={}; const S=Hirameki.sims; for(const id in S){const c=S[id], p=Hirameki.puzzles.find(q=>q.id===id); if(!p){out[id]='問題が ない';continue;}
+              if(c.kind==='jugs'&&!c.goal&&!c.goal2) continue;
+              const key=s=>JSON.stringify(s); const start=Hirameki.simStart(c); let best=null; const seen=new Map([[key([start.pos||start.v,start.side||0]),0]]); let fr=[start];
+              const acts=s=>{const a=[]; if(c.kind==='jugs'){c.caps.forEach((_,i)=>{a.push([['fill',i]],[['empty',i]]); c.caps.forEach((_,j)=>{if(i!==j)a.push([['pour',i,j]]);});});}
+                else{const n=(c.items||c.times).length; for(let m=0;m<(1<<n);m++){let cnt=0,okm=true; for(let i=0;i<n;i++) if(m>>i&1){cnt++; if(s.pos[i]!==s.side) okm=false;} if(!okm||cnt>c.cap||(c.kind==='bridge'&&!cnt)) continue; const seq=[]; for(let i=0;i<n;i++) if(m>>i&1) seq.push(['pick',i]); seq.push(['go']); a.push(seq);}} return a;};
+              // 重みつき（つり橋は 分）なので、小さい順に 広げる
+              const pq=[[0,start]];
+              while(pq.length){pq.sort((x,y)=>x[0]-y[0]); const [d,s]=pq.shift(); if(s.done){best=d;break;} if(d>(seen.get(key([s.pos||s.v,s.side||0]))??1e9)) continue;
+                for(const seq of acts(s)){let t=JSON.parse(JSON.stringify(s)); for(const a of seq) t=Hirameki.simAct(c,t,a[0],a[1],a[2]); if(t.n===s.n) continue; const k=key([t.pos||t.v,t.side||0]); if(!seen.has(k)||seen.get(k)>t.n){seen.set(k,t.n); pq.push([t.n,t]);}}}
+              if(best!==p.answer) out[id]=best+' ≠ '+p.answer;} return out})()""")
+            ok(r == {}, "うごかして ためす：どの設定も、最少の 回数（分）が 問題の 答えと 同じ", r)
+            ctx.close()
             # ---- 9. 今日の1問 ----
             D1 = "2026-12-23T03:00:00Z"   # 日本時間 12/23 12:00
             ctx, pg = page(b, base, init=clock(D1)); id_a = pg.evaluate("Hirameki.dailyId(KyuDaily.jstDate())")
