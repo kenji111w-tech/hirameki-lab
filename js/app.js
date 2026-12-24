@@ -242,7 +242,7 @@
     $('p-name').textContent = (mode === 'daily' ? '今日の1問・' : mode === 'random' ? 'ランダム・' : '') + c.short + ' ' + p._no;
     $('p-diff').textContent = '★'.repeat(p.diff) + '☆'.repeat(3 - p.diff);
     $('p-title').textContent = p.title; $('p-q').textContent = v.q; $('p-fig').innerHTML = v.fig;
-    $('p-msg').textContent = ''; passArm(false); kyuSet('p-kyu', 'focused'); kyuPop();
+    $('p-msg').textContent = ''; passArm(false); kyuSet('p-kyu', 'focused'); kyuPop(); if (window.HiramekiMemo) HiramekiMemo.reset();
     renderHints(); renderAnswer(); updateBar(); renderSim();
     show('scr-play'); $('p-body').scrollTop = 0;
     clearInterval(timer); timer = setInterval(tick, 500); tick();

@@ -298,6 +298,23 @@ def main():
             pg.evaluate("Hirameki.open('T09')"); pg.click("#btn-pass")
             ok(pg.locator("#res-more .viz-scene > i.box").count() == 11, "かんたんの ひらめき（T09）：木 11本の ますの 図")
             ok(pg.evaluate("Object.keys(Hirameki.more).every(id=>{const m=Hirameki.more[id];return m.steps.every((t,i)=>{const o={};const c=(m.caps&&m.caps[i])||HIRAMEKI.autoCap(t,o);return !o.cut&&c.length<=33})})"), "字幕：「…」で 切れる 手順は 0")
+            # ---- ✏️ メモ ----
+            pg.evaluate("Hirameki.open('L01')")
+            def scribble():
+                c = pg.locator('#memo-cv').bounding_box(); pg.mouse.move(c['x'] + 40, c['y'] + 120); pg.mouse.down()
+                for i in range(15): pg.mouse.move(c['x'] + 40 + i * 9, c['y'] + 120 + (i % 4) * 7)
+                pg.mouse.up()
+            pg.click('#btn-memo')
+            ok(visible(pg, '#memo-cv') and visible(pg, '#memo-bar') and pg.get_attribute('#btn-memo', 'aria-pressed') == 'true' and visible(pg, '#p-q') and no_overflow(pg), 'メモ：ひらく（道具・問題は 下に 見える）')
+            scribble(); ok(not pg.evaluate('HiramekiMemo.isEmpty()'), 'メモ：指で 書ける')
+            pg.click('#memo-clear'); ok(pg.evaluate('HiramekiMemo.isEmpty()'), 'メモ：全部けす')
+            scribble(); pg.click('#memo-eraser'); ok(pg.get_attribute('#memo-eraser', 'aria-pressed') == 'true', 'メモ：消しゴムに 切りかえ')
+            pg.click('#memo-pen'); pg.click('#memo-close')
+            ok(not visible(pg, '#memo-bar') and visible(pg, '#memo-cv') and not pg.evaluate('HiramekiMemo.isEmpty()') and visible(pg, '#btn-answer'), 'メモ：とじても 書いた ものは 残る')
+            pg.click('#p-ans .choice >> nth=2'); ok('sel' in (pg.get_attribute('#p-ans .choice >> nth=2', 'class') or ''), 'メモ：とじたら 選択肢を おせる')
+            pg.evaluate("Hirameki.open('L02')")
+            ok(pg.evaluate('HiramekiMemo.isEmpty()') and not visible(pg, '#memo-cv') and not pg.evaluate('HiramekiMemo.isOpen()'), 'メモ：次の 問題で 消える')
+            ok(pg.evaluate("Object.keys(localStorage).every(k=>k.indexOf('hirameki.')===0) && !JSON.stringify(localStorage).includes('memo')"), 'メモ：保存しない')
             # ---- 4c. ランダムの パス ----
             pg.evaluate("Hirameki.startRandom(3)"); rid = pg.evaluate("Hirameki.cur().p.id"); pg.click("#btn-pass")
             ok(visible(pg, "#scr-result") and pg.inner_text("#res-mark").strip() == "パス" and stored(pg)["passed"].get(rid) == 1 and visible(pg, "#btn-next"), "ランダム：パス → かいせつ・つぎの ランダムへ 行ける")

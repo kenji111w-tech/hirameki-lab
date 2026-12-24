@@ -129,3 +129,9 @@ more3（ひらめき）・more4（数理）・more5（論理）・more6（天び
 - スイッチ：タイトルに「曲 オン／オフ」（`settings.bgm`。音 オフの ときは 押せない）。音 オフ＝ぜんぶ 消す／曲 オフ＝曲だけ
 - 効果音：master 0.45・4家族（`js/sound.js`）。正解の ファンファーレ中は 曲を 小さく。iOS：audioSession playback・interrupted も 次の タップで resume
 - 写真：`shots/polish/`（前後 7場面＋contact_sheet.png。`python3 tools/polish/shots.py`）。テスト：`tests/test_polish.py`
+
+## ✏️ メモ・大きな キュッポ（2026-12-24 夜）
+- **メモ**（`js/memo.js`・HUD の「✏️ メモ」）：問題の 上の すきとおった canvas（p-body の 中・スクロール ぶんも ふくむ 大きさ・DPR 2 まで）。pointer events・2次曲線で なめらか。
+  道具（ペン／消しゴム＝destination-out／全部けす／とじる）は 下の バーの 位置に 出る（そのあいだ ヒント・パス・こたえる は かくれる）。Esc で とじる。
+  とじても 書いた ものは 見えた まま（指は 通す＝選択肢を おせる）。次の 問題で 消える（startPuzzle → HiramekiMemo.reset）。保存しない。計算機は 入れない（考える 力の ため）。
+- **考える キュッポ**：HUD から 問題カードの 右上へ（74px・float で 文が 回りこむ）。問題が 始まると ぽん（.pop 1秒）、7秒ごとに 首かしげ、ふきだし「むむっ／…」（ヒント「ヒント！」・まちがい「あれっ？」）。動きを減らす では 動かない。

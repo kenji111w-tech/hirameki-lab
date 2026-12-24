@@ -74,9 +74,11 @@
   <div class="hud">
     <button class="iconbtn" id="btn-quit" aria-label="やめる">✕ やめる</button>
     <div class="hud-title"><b id="p-name">論理 1</b><small id="p-diff">★☆☆</small></div>
+    <button class="iconbtn memo-btn" id="btn-memo" aria-pressed="false" aria-label="メモ（問題の 上に 書く）">✏️ メモ</button>
     <div class="hud-time" aria-label="かかった時間"><b id="p-time">0:00</b></div>
   </div>
   <div class="p-body" id="p-body">
+    <div class="memo" id="memo" hidden><canvas id="memo-cv" role="img" aria-label="メモ（指で 書ける）"></canvas></div>
     <div class="q-card">
       <div class="p-kyu-wrap" id="p-kyu-wrap" aria-hidden="true"><span class="kyu-bubble" id="p-kyu-say">むむっ</span><img class="kyu p-kyu" id="p-kyu" alt=""></div>
       <h3 id="p-title"></h3>
@@ -93,6 +95,7 @@
     <button class="btn" id="btn-pass">パス<small>答えを 見る</small></button>
     <button class="btn primary" id="btn-answer" disabled>こたえる</button>
   </div>
+  <div class="memo-bar" id="memo-bar" role="toolbar" aria-label="メモの 道具" hidden><button class="btn small" id="memo-pen" aria-pressed="true">✏️ ペン</button><button class="btn small" id="memo-eraser" aria-pressed="false">消しゴム</button><button class="btn small" id="memo-clear">全部けす</button><button class="btn small" id="memo-close">とじる</button></div>
 </section>
 
 <!-- こたえ合わせ・解説 -->
@@ -200,6 +203,7 @@
 <script src="js/kyuppo-rig.js"></script>
 <script src="js/kyu-music.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/memo.js"></script>
 <script src="js/app.js"></script>
 <script src="https://kenji111w-tech.github.io/kit/kyuppo-brand.js" defer></script>
 </body>
