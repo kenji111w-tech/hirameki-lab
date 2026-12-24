@@ -13,7 +13,7 @@
   /* ますの 列：names（ますの 字）・frames：[{ label, hl:[], dim:[], ans:[], text:{番号:字}, mark:{番号:下の 字}, gap:{番号:ますと ますの 間の 字} }] */
   function strip(names, frames, at, o) {
     o = o || {};
-    var n = names.length, cols = o.cols || (n > 10 ? Math.ceil(n / 2) : n), rows = Math.ceil(n / cols), W = 100, cw = Math.min(18, (W - 2) / cols), gap = Math.min(3, cw * 0.2), bw = cw - gap, x0 = (W - cols * cw + gap) / 2, bh = Math.min(14, bw * 1.0), rh = bh + 11, Hh = rows * rh + 1;
+    var n = names.length, cols = o.cols || (n > 8 ? Math.ceil(n / 2) : n), rows = Math.ceil(n / cols), W = 100, cw = Math.min(18, (W - 2) / cols), gap = Math.min(3, cw * 0.2), bw = cw - gap, x0 = (W - cols * cw + gap) / 2, bh = Math.min(14, bw * 1.0), rh = bh + 11, Hh = rows * rh + 1;
     var fs = o.fs || Math.min(6.5, bw * 0.55);
     var out = frames.map(function (f) {
       var it = {};
@@ -79,4 +79,5 @@
   add('L62', strip(['', '', '', ''], [{ label: 'ソラ ＞ ミオ', text: { 1: 'ソラ', 2: 'ミオ' }, hl: [1, 2] }, { label: 'カイ ＞ ソラ', text: { 0: 'カイ', 1: 'ソラ', 2: 'ミオ' }, hl: [0] }, { label: 'レンは いちばん 下', text: { 0: 'カイ', 1: 'ソラ', 2: 'ミオ', 3: 'レン' }, ans: rng(0, 3) }], null, { fs: 4.5 }));
   add('L89', strip(['正直', '正直', '正直', 'うそ', 'うそ'], [{ label: '正直者 → 「いいえ」', mark: { 0: 'いいえ', 1: 'いいえ', 2: 'いいえ' }, hl: [0, 1, 2] }, { label: 'うそつきも うそで「いいえ」', mark: { 0: 'いいえ', 1: 'いいえ', 2: 'いいえ', 3: 'いいえ', 4: 'いいえ' }, hl: [3, 4] }, { label: '「はい」は 0人', mark: { 0: 'いいえ', 1: 'いいえ', 2: 'いいえ', 3: 'いいえ', 4: 'いいえ' }, ans: rng(0, 4) }], null, { fs: 4 }));
   add('L111', strip(['コック', '→', '早起き'], [{ label: 'コック なら 早起き', hl: [0, 2] }, { label: 'タロは 早起き では ない', text: { 2: '×早起き' }, dim: [2] }, { label: 'だから タロは コック では ない', text: { 0: '×コック', 2: '×早起き' }, dim: [0, 2], ans: [0] }], null, { fs: 4 }));
+  (HI.explainParts = HI.explainParts || {}).strip = strip;
 })(typeof window !== 'undefined' ? window : globalThis);

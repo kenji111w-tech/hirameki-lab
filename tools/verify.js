@@ -20,6 +20,8 @@ require(path.join(root, 'js/explain5.js'));
 require(path.join(root, 'js/explain6.js'));
 require(path.join(root, 'js/explain7.js'));
 require(path.join(root, 'js/explain8.js'));
+require(path.join(root, 'js/explain9.js'));
+require(path.join(root, 'js/explain10.js'));
 require(path.join(root, 'js/explain-auto.js'));
 require(path.join(root, 'js/explain-caps.js'));
 const H = globalThis.HL, P = globalThis.HIRAMEKI.puzzles;

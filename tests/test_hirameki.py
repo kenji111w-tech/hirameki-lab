@@ -292,6 +292,11 @@ def main():
             pg.evaluate("(()=>{const s=document.querySelector('#res-more .more-seek');s.value=1;s.dispatchEvent(new Event('input',{bubbles:true}))})()")
             hl = pg.evaluate("[...document.querySelectorAll('#res-more .more-screen .more-table tr')].map((t,i)=>t.classList.contains('hl')?i:-1).filter(i=>i>=0)")
             ok(hl == pg.evaluate("Hirameki.more.L21.tableAt[1]"), "図の 中の 表：手順ごとに 行が 光る", hl)
+            pg.evaluate("Hirameki.open('A186')"); pg.click("#btn-pass")
+            pg.evaluate("(()=>{const s=document.querySelector('#res-more .more-seek');s.value=s.max;s.dispatchEvent(new Event('input',{bubbles:true}))})()"); pg.wait_for_timeout(900)
+            ok(pg.locator("#res-more .viz-scene > i.seg.tl.k:not(.off)").count() == 4 and pg.locator("#res-more .viz-scene > i.box.ans:not(.off)").count() == 2 and "1/3" in pg.inner_text("#res-more .viz-label"), "確率の 木（A186）：最後は 同じ色の 2本の 道が 赤く、合計 1/3")
+            pg.evaluate("Hirameki.open('T09')"); pg.click("#btn-pass")
+            ok(pg.locator("#res-more .viz-scene > i.box").count() == 11, "かんたんの ひらめき（T09）：木 11本の ますの 図")
             ok(pg.evaluate("Object.keys(Hirameki.more).every(id=>{const m=Hirameki.more[id];return m.steps.every((t,i)=>{const o={};const c=(m.caps&&m.caps[i])||HIRAMEKI.autoCap(t,o);return !o.cut&&c.length<=33})})"), "字幕：「…」で 切れる 手順は 0")
             # ---- 4c. ランダムの パス ----
             pg.evaluate("Hirameki.startRandom(3)"); rid = pg.evaluate("Hirameki.cur().p.id"); pg.click("#btn-pass")
