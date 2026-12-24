@@ -331,3 +331,116 @@
     } catch (e) { if (typeof console !== 'undefined') console.warn('sims explain', id, e.message); }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* ---------- 数の きまり（js/puzzles/table.js。p.rule・p.rows）：組ごとに 式を 当てはめ、最後に ？ を 出す。
+ * 「1組目だけ 見ると 合う かんたんな きまり」が ほかの 組で 合わないことも 見せる（思いこみ）。図：数の 箱と 式の 吹き出し（scene） ---------- */
+(function (g) {
+  'use strict';
+  var HI = g.HIRAMEKI, M = HI.more;
+  function big(a, b) { return Math.max(a, b); } function sm(a, b) { return Math.min(a, b); }
+  var F = { /* 規則 → [式の 文字, 計算] */
+    '足す': [function (a, b) { return a + '＋' + b; }, function (a, b) { return a + b; }],
+    'かける': [function (a, b) { return a + '×' + b; }, function (a, b) { return a * b; }],
+    '差': [function (a, b) { return big(a, b) + '−' + sm(a, b); }, function (a, b) { return Math.abs(a - b); }],
+    '足して 2倍': [function (a, b) { return '(' + a + '＋' + b + ')×2'; }, function (a, b) { return 2 * (a + b); }],
+    '足して 3倍': [function (a, b) { return '(' + a + '＋' + b + ')×3'; }, function (a, b) { return 3 * (a + b); }],
+    'かけて 1 足す': [function (a, b) { return a + '×' + b + '＋1'; }, function (a, b) { return a * b + 1; }],
+    '左の 2倍と 右': [function (a, b) { return a + '×2＋' + b; }, function (a, b) { return 2 * a + b; }],
+    '左の 3倍と 右': [function (a, b) { return a + '×3＋' + b; }, function (a, b) { return 3 * a + b; }],
+    '左と 右の 2倍': [function (a, b) { return a + '＋' + b + '×2'; }, function (a, b) { return a + 2 * b; }],
+    '左を 2回 かけて 右を 足す': [function (a, b) { return a + '×' + a + '＋' + b; }, function (a, b) { return a * a + b; }],
+    'ならべて 書く': [function (a, b) { return a + 'と' + b + '→' + a + '' + b; }, function (a, b) { return +('' + a + b); }],
+    'かけて 左を 足す': [function (a, b) { return a + '×' + b + '＋' + a; }, function (a, b) { return a * b + a; }],
+    '2回 かけた数の 差': [function (a, b) { return a + '×' + a + '−' + b + '×' + b; }, function (a, b) { return a * a - b * b; }],
+    '2回 かけた数の 和': [function (a, b) { return a + '×' + a + '＋' + b + '×' + b; }, function (a, b) { return a * a + b * b; }],
+    'かけて 足す': [function (a, b) { return a + '×' + b + '＋' + a + '＋' + b; }, function (a, b) { return a * b + a + b; }],
+    'かけて 和を 引く': [function (a, b) { return a + '×' + b + '−' + (a + b); }, function (a, b) { return a * b - a - b; }],
+    '和を 2回 かける': [function (a, b) { return (a + b) + '×' + (a + b); }, function (a, b) { return (a + b) * (a + b); }],
+    '差を 2回 かける': [function (a, b) { var d = Math.abs(a - b); return d + '×' + d; }, function (a, b) { return (a - b) * (a - b); }],
+    '左の 2倍から 右を 引く': [function (a, b) { return a + '×2−' + b; }, function (a, b) { return 2 * a - b; }],
+    'かけて 2倍': [function (a, b) { return a + '×' + b + '×2'; }, function (a, b) { return 2 * a * b; }],
+    '平均': [function (a, b) { return '(' + a + '＋' + b + ')÷2'; }, function (a, b) { return (a + b) / 2; }],
+    '大きい方': [function (a, b) { return a + 'と' + b + 'の 大きい方'; }, function (a, b) { return big(a, b); }]
+  };
+  function EQ(f, a, b) { var e = f[0](a, b), c = f[1](a, b); return /→/.test(e) ? e : /大きい方$/.test(e) ? e + 'は ' + c : e + '＝' + c; }
+  var SIMPLE = ['足す', 'かける', '差'];
+  var NAME = { '足す': '足し算', 'かける': 'かけ算', '差': '引き算（大きい方 − 小さい方）' };
+  HI.moreRules = {};
+  (HI.puzzles || []).forEach(function (p) {
+    if (M[p.id] || !p.rule || !p.rows) return;
+    var f = F[p.rule]; if (!f) throw new Error(p.id + '：数の きまりの 式が ない ' + p.rule);
+    var rows = p.rows, n = rows.length, last = rows[n - 1], ans = f[1](last[0], last[1]);
+    if (ans !== p.answer) throw new Error(p.id + '：' + ans + ' ≠ ' + p.answer);
+    rows.slice(0, -1).forEach(function (r) { if (f[1](r[0], r[1]) !== HI.tableRule(p.rule)(r[0], r[1])) throw new Error(p.id + '：式が 規則と ちがう'); });
+    var steps = [], plan = [], labels = [];
+    /* 思いこみ：1組目に 合う かんたんな きまりが、ほかの 組で 合わない */
+    var trap = null;
+    if (SIMPLE.indexOf(p.rule) < 0) SIMPLE.forEach(function (k) {
+      if (trap) return; var r0 = rows[0], c0 = F[p.rule][1](r0[0], r0[1]);
+      if (F[k][1](r0[0], r0[1]) === c0) for (var i = 1; i < n - 1; i++) { var r = rows[i], c = f[1](r[0], r[1]), w = F[k][1](r[0], r[1]); if (w !== c) { trap = [k, i, w, c]; break; } }
+    });
+    steps.push('まず 1組目を 見る：' + rows[0][0] + ' と ' + rows[0][1] + ' から ' + f[1](rows[0][0], rows[0][1]) + '。' + (p.hints[0] ? '（' + p.hints[0] + '）' : ''));
+    plan.push([0, false, [0]]); labels.push('1組目：' + rows[0][0] + '・' + rows[0][1] + ' → ' + f[1](rows[0][0], rows[0][1]));
+    if (trap) {
+      var tr = rows[trap[1]];
+      steps.push('1組目だけなら ' + NAME[trap[0]] + 'にも 見える。でも ' + (trap[1] + 1) + '組目は ' + F[trap[0]][0](tr[0], tr[1]) + '＝' + trap[2] + ' で、' + trap[3] + ' に ならない。だから ちがう。');
+      plan.push([0, false, [trap[1]]]); labels.push(NAME[trap[0]] + '？ → ' + (trap[1] + 1) + '組目で 合わない');
+    }
+    for (var i = 0; i < n - 1; i++) {
+      var r = rows[i], c = f[1](r[0], r[1]);
+      steps.push((i === 0 ? 'きまりは「' + p.rule + '」。' : '') + (i + 1) + '組目：' + EQ(f, r[0], r[1]) + '。合う！');
+      plan.push([i + 1, false, [i]]); labels.push((i + 1) + '組目：' + EQ(f, r[0], r[1]));
+    }
+    steps.push('同じ きまりで ？ を 出す：' + EQ(f, last[0], last[1]) + '。こたえは ' + ans + '。');
+    plan.push([n, true, [n - 1]]); labels.push('？ → ' + EQ(f, last[0], last[1]));
+    /* 図：行ごとに [左][右] → [右の 数] と 式の 吹き出し */
+    var W = 100, rh = 11, frames = plan.map(function (pl, fi) {
+      var it = {};
+      rows.forEach(function (r, k) {
+        var y = 1 + k * (rh + 2), q = k === n - 1, hl = pl[2].indexOf(k) >= 0 ? ' hl' : '', c = f[1](r[0], r[1]);
+        it['a' + k] = [2, y, 12, rh, r[0], 'box' + hl, 0, 6];
+        it['b' + k] = [16, y, 12, rh, r[1], 'box' + hl, 0, 6];
+        it['t' + k] = [29, y, 7, rh, '→', 'txt', 0, 6];
+        it['c' + k] = [37, y, 15, rh, q && !pl[1] ? '？' : c, 'box' + (q ? (pl[1] ? ' ans' : ' q') : '') + hl, 0, 6];
+        if (k < pl[0]) { var s = EQ(f, r[0], r[1]); it['f' + k] = [54, y + 1, 45, rh - 2, s, 'dif' + (k === pl[0] - 1 ? ' new' : ''), 0, Math.min(5, 45 / (s.length * 0.62))]; }
+      });
+      return { label: labels[fi], items: it };
+    });
+    M[p.id] = { idea: '1組だけで 決めつけない。思いついた きまりを、全部の 組で ためしてから ？ に 使う。', steps: steps,
+      viz: { type: 'scene', box: [W, n * (rh + 2) + 1], frames: frames } };
+    HI.moreRules[p.id] = p.rule;
+  });
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ====================== さいごの そなえ：手で 書いた「くわしく」が まだ ない 問題 ======================
+ * かいせつ（ex）を 文ごとの 手順に 分け、ヒントを「考え方の カギ」に して、最後に こたえ。図は ない（自動で 再生は できる）。
+ * HIRAMEKI.moreBasic に id を 記録（verify.js が 数を 出す）。手で 書いたら ここには 来ない。 */
+(function (g) {
+  'use strict';
+  var HI = g.HIRAMEKI, M = HI.more = HI.more || {}, B = HI.moreBasic = {};
+  function ansText(p) {
+    if (p.type === 'choice') return String(p.choices[p.answer]);
+    if (p.type === 'order') return p.answer.map(function (k) { return p.items[k]; }).join(' → ');
+    var a = String(p.answer); if (p.digits) while (a.length < p.digits) a = '0' + a;
+    return a + (p.unit || '');
+  }
+  function sentences(t) {
+    var out = [], buf = '';
+    String(t).replace(/\s*\n\s*/g, '').replace(/([。！？])/g, '$1\n').split('\n').forEach(function (s) {
+      s = s.trim(); if (!s) return;
+      buf += s; if (buf.length >= 14) { out.push(buf); buf = ''; }
+    });
+    if (buf) { if (out.length && buf.length < 14) out[out.length - 1] += buf; else out.push(buf); }
+    return out;
+  }
+  (HI.puzzles || []).forEach(function (p) {
+    if (M[p.id] || !p.ex) return;
+    var st = sentences(p.ex), hints = p.hints || [];
+    if (hints.length > 1) st.unshift(hints[1]);
+    if (st.length < 2) st.unshift(hints[0] || '問題文の 数を 1つずつ 整理しよう。');
+    var a = ansText(p);
+    if (st.join('').indexOf(a.replace(/[^0-9０-９]/g, '') || a) < 0 || p.type === 'choice' || p.type === 'order') st.push('だから、こたえは「' + a + '」。');
+    M[p.id] = { idea: hints[0] || '問題文の 条件を 1つずつ 整理しよう。', steps: st.map(function (s) { return s.length < 6 ? s + '　（たしかめよう）' : s; }) };
+    B[p.id] = 1;
+  });
+})(typeof window !== 'undefined' ? window : globalThis);

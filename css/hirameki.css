@@ -227,7 +227,24 @@ svg.tile { width: 100%; height: 100%; display: block; }
 .more-steps li.wait { display: none; }
 .more-steps li.now { background: #FFF6D6; border-radius: 8px; box-shadow: 0 0 0 4px #FFF6D6; animation: more-in .35s ease; }
 @keyframes more-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.more-nav { display: flex; gap: 8px; margin: 6px 0 4px; } .more-nav .btn { flex: 1; min-height: 46px; font-size: 15px; } .more-nav .more-next { flex: 1.6; background: var(--accent, #F5C21B); }
+.more-nav { display: flex; gap: 8px; margin: 6px 0 4px; } .more-nav .btn { flex: 1; min-height: 46px; font-size: 15px; } .more-nav .more-next { flex: 1.6; }
+.more-play-row { display: flex; gap: 8px; margin: 8px 0 0; } .more-play-row .btn { min-height: 46px; font-size: 15px; } .more-play { flex: 1; background: var(--accent, #F5C21B); font-weight: 900; } .more-restart { flex: 0 0 56px; }
+.more-play.on { background: #E8EEF8; }
+/* 自動で 再生：画面（図＋字幕）・再生の バー（目もり つき・ドラッグで もどせる） */
+.more-screen { position: relative; margin-top: 10px; border: 2px solid var(--line); border-radius: 12px; background: #FAFCFE; overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.more-screen:focus-visible { outline: 3px solid #2F4A8A; outline-offset: 2px; }
+.more-screen .more-viz { margin-top: 0; border: 0; border-radius: 0; background: transparent; }
+.more-screen.stage { min-height: 96px; display: flex; flex-direction: column; justify-content: center; background: #F3F6FB; }
+.more-stage-no { font-size: 12px; font-weight: 800; color: #2F4A8A; text-align: center; padding-top: 10px; }
+.more-cap { margin: 0; padding: 8px 12px 10px; background: #23262E; color: #fff; font-size: 16px; font-weight: 800; line-height: 1.45; text-align: center; min-height: 2.9em; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; }
+.more-screen.stage .more-cap { background: transparent; color: #23262E; font-size: 19px; min-height: 3.4em; }
+.more-cap.pop { animation: cap-in .4s ease; } @keyframes cap-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.more-seekw { position: relative; margin: 8px 2px 0; padding-bottom: 2px; }
+.more-seek { width: 100%; margin: 0; height: 32px; accent-color: #2F4A8A; cursor: pointer; position: relative; z-index: 1; background: transparent; }
+.more-ticks { position: absolute; left: 10px; right: 10px; top: 22px; height: 8px; pointer-events: none; } .more-ticks i { position: absolute; width: 4px; height: 8px; margin-left: -2px; border-radius: 2px; background: #B7C3D4; } .more-ticks i.done { background: #2F4A8A; }
+.more-prog { height: 3px; border-radius: 2px; background: #E6E9F0; margin: 4px 0 0; overflow: hidden; } .more-prog i { display: block; height: 100%; width: 0; background: #F5C21B; }
+.more-nav .btn { white-space: nowrap; padding: 8px 6px; font-size: 14px; min-width: 0; overflow: hidden; } .more-nav .more-next { flex: 1.5; } .more-play-row .more-prev { flex: 0 0 56px; } .more-play-row .btn:disabled { opacity: .4; }
+.more-play-row.playing ~ .more-nav .more-next { background: #fff; }
 .more-table tr.hl td, .more-table tr.hl th { background: #FFE58A; } .more-table td, .more-table th { transition: background .3s; }
 .more-viz { margin-top: 10px; border: 2px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; background: #FAFCFE; }
 .viz-label { font-size: 14px; font-weight: 800; line-height: 1.5; min-height: 3em; }
@@ -239,7 +256,7 @@ svg.tile { width: 100%; height: 100%; display: block; }
 .viz-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; max-width: 250px; margin: 6px auto 0; }
 .viz-grid i { aspect-ratio: 1; border-radius: 4px; background: #8CC8FF; transition: opacity .7s ease, transform .7s ease; }
 .viz-grid i.k { background: #FF8A00; box-shadow: 0 0 0 2px var(--ink); } .viz-grid i.off { opacity: .08; transform: scale(.5); }
-@media (prefers-reduced-motion: reduce) { .viz-bar, .viz-bar i, .viz-grid i, .viz-row, .more-table td, .more-table th { transition: none; } .more-steps li.now { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .more-cap.pop { animation: none; } .viz-bar, .viz-bar i, .viz-grid i, .viz-row, .more-table td, .more-table th { transition: none; } .more-steps li.now { animation: none; } }
 /* くわしく：scene（部品を 位置で 置く 図）・tiles（図形の ます） */
 .viz-scene { position: relative; width: 100%; max-width: 440px; margin: 6px auto 0; container-type: inline-size; }
 .viz-scene > i.sc { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; font-style: normal; font-weight: 800; line-height: 1.05; white-space: nowrap; overflow: hidden; color: var(--ink, #18213A);

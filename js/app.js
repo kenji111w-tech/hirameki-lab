@@ -106,7 +106,7 @@
 
   /* ---------- 画面の切りかえ ---------- */
   var SCREENS = ['scr-title', 'scr-chapters', 'scr-list', 'scr-play', 'scr-result', 'scr-records'];
-  function show(id) { SCREENS.forEach(function (s) { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
+  function show(id) { if (id !== 'scr-result' && morePlaying) morePause(); SCREENS.forEach(function (s) { $(s).hidden = s !== id; }); window.scrollTo(0, 0); }
   var toastT = 0;
   function toast(t) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, 1800); }
   function starsHTML(n, max) { return '<b>' + '★'.repeat(n) + '</b>' + '★'.repeat((max || 3) - n); }
@@ -448,8 +448,12 @@
   function moreHTML(m) {
     var o = '';
     if (m.idea) o += '<p class="more-idea">' + kyuImg('focused', 'kyu-think') + '<b>考え方の カギ</b>' + esc(m.idea) + '</p>';
-    if (m.viz) o += '<div class="more-viz" aria-live="polite"></div>';
-    if (m.steps) o += '<ol class="more-steps">' + m.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><div class="more-nav"><button class="btn small more-next">▶ つぎへ</button><button class="btn small more-all">ぜんぶ 見る</button></div>';
+    /* 画面（図＋字幕）→ 再生の バー → ⏸▶・◀・↺ → 手順の 文（全部 読める）→ つぎへ・ぜんぶ */
+    var n = m.steps.length;
+    o += '<div class="more-screen' + (m.viz ? '' : ' stage') + '" tabindex="0" aria-label="図（タップで 一時停止／再生）">' + (m.viz ? '<div class="more-viz" aria-live="polite"></div>' : '<p class="more-stage-no"></p>') + '<p class="more-cap" aria-live="polite"></p></div>';
+    o += '<div class="more-seekw"><input type="range" class="more-seek" min="0" max="' + (n - 1) + '" step="1" value="0" aria-label="手順の 位置（左右で もどす・進める）"><div class="more-ticks" aria-hidden="true">' + m.steps.map(function (t, k) { return '<i style="left:' + (n > 1 ? k / (n - 1) * 100 : 0) + '%"></i>'; }).join('') + '</div><div class="more-prog" aria-hidden="true"><i></i></div></div>';
+    o += '<div class="more-play-row"><button class="btn small more-prev" aria-label="1つ もどる">◀</button><button class="btn small more-play" aria-pressed="false">▶ 自動で 再生</button><button class="btn small more-restart" aria-label="はじめから">↺</button></div>';
+    o += '<ol class="more-steps">' + m.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><div class="more-nav"><button class="btn small more-next">▶ つぎへ</button><button class="btn small more-all">ぜんぶ 見る</button></div>';
     if (m.table) o += '<div class="more-tw"><table class="more-table">' + m.table.map(function (row, i) { return '<tr>' + row.map(function (c, j) { return (i === 0 || j === 0 ? '<th>' : '<td>') + esc(c) + (i === 0 || j === 0 ? '</th>' : '</td>'); }).join('') + '</tr>'; }).join('') + '</table></div>';
     if (m.bars) o += '<div class="more-bars">' + m.bars.map(function (b) { return '<div class="more-bar"><span>' + esc(b[0]) + '</span><div>' + b[1].map(function (s) { return '<i class="' + (s[2] ? 'k' : '') + '" style="flex:' + s[1] + '">' + esc(s[0]) + '</i>'; }).join('') + '</div></div>'; }).join('') + '</div>';
     if (m.note) o += '<p class="more-note">' + esc(m.note) + '</p>';
@@ -474,16 +478,88 @@
     }
     var hl = m.tableAt ? m.tableAt[i] || [] : [];
     [].forEach.call(body.querySelectorAll('.more-table tr'), function (tr, k) { tr.classList.toggle('hl', hl.indexOf(k) >= 0); });
-    var nx = body.querySelector('.more-next'), all = body.querySelector('.more-all');
+    var nx = body.querySelector('.more-next'), all = body.querySelector('.more-all'), pv = body.querySelector('.more-prev');
     if (nx) { nx.textContent = i >= n - 1 ? '↺ はじめから' : '▶ つぎへ（' + (i + 1) + ' / ' + n + '）'; nx.hidden = n < 2; all.hidden = i >= n - 1; }
+    if (pv) pv.disabled = i <= 0;
+    var cap = body.querySelector('.more-cap'); if (cap) { var c = moreCap(m, i); if (cap.textContent !== c) { cap.textContent = c; cap.classList.remove('pop'); void cap.offsetWidth; cap.classList.add('pop'); } }
+    var no = body.querySelector('.more-stage-no'); if (no) no.textContent = '手順 ' + (i + 1) + ' / ' + n;
+    var sk = body.querySelector('.more-seek'); if (sk) { sk.value = i; sk.setAttribute('aria-valuetext', '手順 ' + (i + 1) + ' / ' + n + '：' + moreCap(m, i)); }
+    [].forEach.call(body.querySelectorAll('.more-ticks i'), function (t, k) { t.classList.toggle('done', k <= i); });
   }
+  /* 字幕：図の 中に 出す 短い 説明（25字 まで）。caps が あれば それ、なければ 手順の 文から「式・答えの ある 文」を えらんで 短く する */
+  function autoCap(t) {
+    t = String(t || '').replace(/\s+/g, ' ').trim();
+    var fit = function (x) { return x.length <= 25; };
+    var ss = t.replace(/。/g, '。\n').split('\n').map(function (x) { return x.replace(/。$/, '').trim(); }).filter(Boolean);
+    ss = ss.map(function (x) { var y = x.replace(/（[^（）]*）/g, '').replace(/\s+/g, ' ').trim(); return y.length >= 4 ? y : x; });
+    var key = function (x) { return /[＝=→]|[0-9０-９]/.test(x); };
+    var eq = ss.filter(function (x) { return /[＝=→]/.test(x) && fit(x); });
+    if (eq.length) return eq[eq.length - 1];
+    if (ss.length && fit(ss[0])) return ss[0];
+    var short = ss.filter(fit).filter(key); if (short.length) return short[short.length - 1];
+    /* 長い 文：「、」で 区切った 部分から、式・数の ある ものを */
+    var parts = []; ss.forEach(function (x) { x.split('、').forEach(function (c) { c = c.trim(); if (c) parts.push(c); }); });
+    var pe = parts.filter(function (c) { return fit(c) && c.length >= 6 && /[＝=→]/.test(c); }); if (pe.length) return pe[pe.length - 1];
+    pe = parts.filter(function (c) { return c.length <= 32 && c.length >= 6 && /[＝=→]/.test(c); }); if (pe.length) return pe[pe.length - 1];
+    var pd = parts.filter(function (c) { return fit(c) && c.length >= 8 && /[0-9０-９]/.test(c); }); if (pd.length) return pd[0];
+    var x = ss[0] || t, k = x.lastIndexOf('、', 23);
+    return (k >= 6 ? x.slice(0, k) : x.slice(0, 23)) + '…';
+  }
+  function moreCap(m, i) { return (m.caps && m.caps[i]) || autoCap(m.steps[i]); }
+  /* 自動で 再生：動画の ように、手順の 文と 図の こまを 1つずつ 自動で 進める。1手順は 文の 長さで 2.4〜7秒。最後で 止まる。
+     ⏸／▶・◀ 1つ もどる・↺ はじめから。画面を はなれる・とじる・次の 問題 → 止まる。動きを減らす 設定では 出さない（全部の 手順を 動かさずに 出す） */
+  var moreTimer = 0, morePlaying = false, moreCur = null, moreRate = 1; /* moreRate はテスト用（はやおくり） */
+  /* 1手順の 時間：字幕（図の 中の 短い 文）の 長さで 決める＋下の 文の 長さを 少し。2.6〜8秒 */
+  function moreDur(t, cap) { if (cap == null) cap = autoCap(t); return Math.max(2600, Math.min(8000, 1700 + 150 * String(cap).length + 20 * String(t || '').length)); }
+  function moreProg(ms) {
+    var bar = document.querySelector('#res-more-body .more-prog i'); if (!bar) return;
+    bar.style.transition = 'none'; bar.style.width = '0%'; void bar.offsetWidth;
+    if (ms > 0) { bar.style.transition = 'width ' + ms + 'ms linear'; bar.style.width = '100%'; }
+  }
+  function moreTick() {
+    clearTimeout(moreTimer); moreTimer = 0;
+    var m = moreCur; if (!morePlaying || !m) return;
+    var ms = moreDur(m.steps[morePos], moreCap(m, morePos)) / moreRate; moreProg(ms);
+    moreTimer = setTimeout(function () {
+      if (!morePlaying || moreCur !== m) return;
+      if (morePos >= m.steps.length - 1) { morePause(true); return; }
+      moreSet(m, morePos + 1); moreFollow(); moreTick();
+    }, ms);
+  }
+  function moreFollow() { var li = document.querySelectorAll('#res-more-body .more-steps li')[morePos]; if (li && li.scrollIntoView && morePos > 0) li.scrollIntoView({ block: 'nearest' }); }
+  function morePlayBtn() {
+    var b = document.querySelector('#res-more-body .more-play'); if (!b || !moreCur) return;
+    var end = morePos >= moreCur.steps.length - 1;
+    b.textContent = morePlaying ? '⏸ 止める' : end ? '▶ もう一度 再生' : morePos > 0 ? '▶ つづきを 再生' : '▶ 自動で 再生';
+    b.setAttribute('aria-pressed', morePlaying ? 'true' : 'false'); b.classList.toggle('on', morePlaying);
+    var row = document.querySelector('#res-more-body .more-play-row'); if (row) row.classList.toggle('playing', morePlaying);
+  }
+  function morePlay() {
+    var m = moreCur; if (!m || moreStill()) return;
+    if (morePos >= m.steps.length - 1) moreSet(m, 0);
+    morePlaying = true; morePlayBtn(); moreTick();
+  }
+  function morePause(atEnd) { clearTimeout(moreTimer); moreTimer = 0; var was = morePlaying; morePlaying = false; if (!atEnd || !was) moreProg(0); morePlayBtn(); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && morePlaying) morePause(); });
   function renderMore(p, open) {
     var d = $('res-more'), m = MORE[p.id], body = $('res-more-body');
-    if (!m) { d.hidden = true; body.innerHTML = ''; return; }
+    if (!m) { morePause(); moreCur = null; d.hidden = true; body.innerHTML = ''; return; }
+    morePause(); moreCur = m;
     body.innerHTML = moreHTML(m); d.hidden = false; d.open = !!open;
-    body.querySelector('.more-next').onclick = function () { SND.page(); moreSet(m, morePos >= m.steps.length - 1 ? 0 : morePos + 1); var li = body.querySelectorAll('.more-steps li')[morePos]; if (li && li.scrollIntoView && morePos > 0) li.scrollIntoView({ block: 'nearest' }); };
-    body.querySelector('.more-all').onclick = function () { SND.tap(); moreSet(m, m.steps.length - 1); };
-    moreSet(m, moreStill() ? m.steps.length - 1 : 0);
+    var after = function () { morePlayBtn(); if (morePlaying) moreTick(); };
+    body.querySelector('.more-next').onclick = function () { SND.page(); moreSet(m, morePos >= m.steps.length - 1 ? 0 : morePos + 1); moreFollow(); if (morePos >= m.steps.length - 1) morePause(true); after(); };
+    body.querySelector('.more-prev').onclick = function () { SND.tap(); moreSet(m, morePos - 1); after(); };
+    body.querySelector('.more-restart').onclick = function () { SND.tap(); moreSet(m, 0); if (moreStill()) moreSet(m, m.steps.length - 1); after(); };
+    body.querySelector('.more-all').onclick = function () { SND.tap(); morePause(); moreSet(m, m.steps.length - 1); after(); };
+    body.querySelector('.more-play').onclick = function () { SND.tap(); if (morePlaying) morePause(); else morePlay(); };
+    var sk = body.querySelector('.more-seek'), scr = body.querySelector('.more-screen');
+    sk.oninput = function () { moreSet(m, +sk.value); after(); };
+    scr.onclick = function () { if (moreStill()) return; SND.tap(); if (morePlaying) morePause(); else morePlay(); };
+    scr.onkeydown = function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); scr.onclick(); } };
+    var still = moreStill(), few = m.steps.length < 2; body.querySelector('.more-play-row').hidden = still || few; body.querySelector('.more-seekw').hidden = still || few;
+    if (still && !m.viz) scr.hidden = true;
+    if (!d._kw) { d._kw = 1; d.addEventListener('toggle', function () { if (!d.open && morePlaying) morePause(); }); }
+    moreSet(m, still ? m.steps.length - 1 : 0); morePlayBtn();
   }
   function showResult(r) {
     var p = BY_ID[r.id], v = view(p), c = CAT[p.cat];
@@ -602,7 +678,7 @@
   /* テスト・デバッグ用 */
   window.Hirameki = {
     puzzles: ALL, cats: CATS, store: function () { return store; }, view: view, dailyId: dailyId, cur: function () { return cur; }, last: function () { return lastResult; },
-    open: function (id, mode) { startPuzzle(BY_ID[id], mode || 'stage'); }, fmtNum: fmtNum, pickRandom: pickRandom, startRandom: startRandom, randPool: randPool, sims: SIMS, more: MORE, moreHTML: moreHTML, simStart: simStart, simAct: simAct
+    open: function (id, mode) { startPuzzle(BY_ID[id], mode || 'stage'); }, fmtNum: fmtNum, pickRandom: pickRandom, startRandom: startRandom, randPool: randPool, sims: SIMS, more: MORE, moreHTML: moreHTML, moreDur: moreDur, moreCap: moreCap, autoCap: autoCap, morePlaying: function () { return morePlaying; }, moreRate: function (r) { moreRate = r || 1; }, simStart: simStart, simAct: simAct
   };
   goTitle();
 })();

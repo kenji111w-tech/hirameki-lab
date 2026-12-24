@@ -14,6 +14,11 @@ fs.readdirSync(path.join(root, 'js/puzzles')).filter(f => f.endsWith('.js')).sor
 require(path.join(root, 'js/sims.js'));
 require(path.join(root, 'js/explain.js'));
 require(path.join(root, 'js/explain2.js'));
+require(path.join(root, 'js/explain3.js'));
+require(path.join(root, 'js/explain4.js'));
+require(path.join(root, 'js/explain5.js'));
+require(path.join(root, 'js/explain6.js'));
+require(path.join(root, 'js/explain7.js'));
 require(path.join(root, 'js/explain-auto.js'));
 const H = globalThis.HL, P = globalThis.HIRAMEKI.puzzles;
 const verbose = process.argv.includes('-v');
@@ -151,12 +156,15 @@ for (const p of P) {
         }
       }
     }
-    Object.keys(m).forEach(k => { if (!['idea', 'steps', 'table', 'bars', 'note', 'viz', 'tableAt'].includes(k)) bad.push('知らない 項目 ' + k); });
+    if (m.caps != null && !(Array.isArray(m.caps) && m.caps.length === (m.steps || []).length && m.caps.every(c => typeof c === 'string' && c.length >= 2 && c.length <= 25))) bad.push('caps（字幕）は steps と 同じ 数・25字 まで');
+    Object.keys(m).forEach(k => { if (!['idea', 'steps', 'table', 'bars', 'note', 'viz', 'tableAt', 'caps'].includes(k)) bad.push('知らない 項目 ' + k); });
     if (/IQ/i.test(JSON.stringify(m))) bad.push('「IQ」という言葉は 使わない');
     bad.forEach(b => fail(X, id + '：' + b));
   }
   const per = {}; for (const p of P) { per[p.cat] = per[p.cat] || [0, 0]; per[p.cat][1]++; if (MORE[p.id]) per[p.cat][0]++; }
-  console.log('くわしく：' + Object.keys(MORE).length + ' 問（自動 ' + Object.keys(globalThis.HIRAMEKI.moreAuto || {}).length + '）　' + CATS.map(c => c + ' ' + per[c][0] + '/' + per[c][1]).join('・'));
+  const BASIC = globalThis.HIRAMEKI.moreBasic || {}, perB = {}; for (const p of P) if (BASIC[p.id]) perB[p.cat] = (perB[p.cat] || 0) + 1;
+  for (const p of P) if (!MORE[p.id]) fail(X, p.id + '：くわしく が ない（どの 問題にも 要る）');
+  console.log('くわしく：' + Object.keys(MORE).length + ' 問（自動 ' + Object.keys(globalThis.HIRAMEKI.moreAuto || {}).length + '・かいせつから 仮 ' + Object.keys(BASIC).length + '）　' + CATS.map(c => c + ' ' + (per[c][0] - (perB[c] || 0)) + '+仮' + (perB[c] || 0) + '/' + per[c][1]).join('・'));
 }
 
 /* ---------- 今日の1問の わりあてが 動いていないか（tests/daily_golden.json と くらべる） ----------
