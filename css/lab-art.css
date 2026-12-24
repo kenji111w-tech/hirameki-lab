@@ -32,7 +32,15 @@
 .ch .bar i { background: var(--lab-blue); }
 
 /* 問題の 画面：HUD の 案内役 */
-.p-kyu { width: 40px; height: auto; flex: none; margin-right: -2px; transform-origin: 50% 100%; }
+.p-kyu-wrap { float: right; position: relative; width: 74px; margin: 14px -4px 4px 8px; shape-outside: margin-box; }
+.p-kyu { display: block; width: 74px; height: auto; transform-origin: 50% 100%; animation: lab-think 7s ease-in-out infinite; }
+.p-kyu-wrap.pop .p-kyu { animation: lab-pop .55s cubic-bezier(.3, 1.6, .5, 1) both, lab-think 7s ease-in-out .55s infinite; }
+.kyu-bubble { position: absolute; right: 52px; top: -14px; background: #fff; border: 2px solid var(--kyu-ink, #23262E); border-radius: 12px; padding: 1px 7px; font-size: 12px; font-weight: 900; white-space: nowrap; color: var(--lab-blue, #2F4A8A); z-index: 1; }
+.kyu-bubble::after { content: ""; position: absolute; right: -6px; bottom: -5px; width: 7px; height: 7px; background: #fff; border: 2px solid var(--kyu-ink, #23262E); border-radius: 50%; }
+.p-kyu-wrap.pop .kyu-bubble { animation: bubble-in .5s ease .35s both; }
+@keyframes lab-pop { 0% { transform: scale(.2) translateY(30%); opacity: 0; } 60% { transform: scale(1.08) translateY(-4%); opacity: 1; } 100% { transform: none; } }
+@keyframes lab-think { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(-7deg); } 84% { transform: rotate(-7deg) translateY(-2%); } 92% { transform: rotate(2deg); } }
+@keyframes bubble-in { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
 
 /* こたえ合わせ */
 .res-kyu { width: 66px; height: auto; margin: 0 auto -2px; display: block; transform-origin: 50% 100%; }
@@ -52,5 +60,5 @@
 .kyu.kp-cheer { animation: lab-cheer .7s cubic-bezier(.3, 1.6, .5, 1) both; }
 .kyu.kp-flinch { animation: lab-flinch .45s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .hero-kyu, .kyu-think, .kyu.kp-cheer, .kyu.kp-flinch { animation: none; }
+  .hero-kyu, .kyu-think, .kyu.kp-cheer, .kyu.kp-flinch, .p-kyu, .p-kyu-wrap.pop .p-kyu, .p-kyu-wrap.pop .kyu-bubble { animation: none; }
 }

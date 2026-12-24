@@ -58,6 +58,18 @@ with sync_playwright() as p:
         pg.click('#btn-hint'); ok(mood(pg, 'p-kyu') == 'wink', 'ヒント＝ウインク')
         pg.evaluate(ANS, True); ok(mood(pg, 'p-kyu') == 'worried', 'まちがい＝こまった')
         pg.wait_for_timeout(2400); ok(mood(pg, 'p-kyu') == 'focused', 'すこし たつと しゅうちゅうに もどる')
+        # 大きな 考える キュッポ（360x740）：問題文・図・選択肢・時間に 重ならない
+        pg.set_viewport_size({'width': 360, 'height': 740})
+        OVER = '''(()=>{const k=document.getElementById('p-kyu-wrap').getBoundingClientRect(),hit=r=>r.width>0&&r.height>0&&r.left<k.right-1&&r.right>k.left+1&&r.top<k.bottom-1&&r.bottom>k.top+1;
+          const tx=id=>{const rg=document.createRange();rg.selectNodeContents(document.getElementById(id));return [...rg.getClientRects()].filter(hit).length};
+          const bad=tx('p-q')+tx('p-title')+[...document.querySelectorAll('#p-fig *, #p-ans .choice, #p-ans button, #p-time')].filter(e=>hit(e.getBoundingClientRect())).length;
+          return [Math.round(k.width),bad,k.right<=innerWidth]})()'''
+        for pid in ['L01', 'X04', 'A14', 'M68', 'T45']:
+            pg.evaluate("(id)=>Hirameki.open(id)", pid); pg.wait_for_timeout(700)
+            w, bad, inside = pg.evaluate(OVER)
+            ok(w >= 64 and bad == 0 and inside and pg.evaluate("getComputedStyle(document.getElementById('p-kyu-say')).display") != 'none', '考える キュッポ（%s）：大きく・ふきだし つき・問題と 選択肢に 重ならない' % pid, [w, bad])
+        pg.evaluate("Hirameki.open('L01')")
+        ok(pg.evaluate("document.getElementById('p-kyu-wrap').classList.contains('pop')"), '問題が 始まると キュッポが ぽんと 出る')
         pg.evaluate("Hirameki.open('L01')"); pg.evaluate(ANS, False)
         ok(mood(pg, 'res-kyu') == 'proud', '★3＝えっへん')
         pg.evaluate("Hirameki.open('L01')"); pg.click('#btn-hint'); pg.evaluate(ANS, False)

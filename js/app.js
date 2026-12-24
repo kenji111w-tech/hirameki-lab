@@ -120,7 +120,11 @@
     var e = $(id); if (!e || !RIG) return;
     e.src = kyuSrc(name); e.dataset.mood = name; e.classList.remove('kp-cheer', 'kp-flinch');
     if (pose) { void e.offsetWidth; e.classList.add('kp-' + pose); }
+    if (id === 'p-kyu') { var say = $('p-kyu-say'); if (say) say.textContent = KYU_SAY[name] || (cur && cur.p && cur.p.id.length % 2 ? '…' : 'むむっ'); }
   }
+  var KYU_SAY = { wink: 'ヒント！', worried: 'あれっ？', happy: 'いいね！' };
+  var kyuPopT = 0;
+  function kyuPop() { var w = $('p-kyu-wrap'); if (!w) return; clearTimeout(kyuPopT); w.classList.remove('pop'); void w.offsetWidth; w.classList.add('pop'); kyuPopT = setTimeout(function () { w.classList.remove('pop'); }, 1000); }
   var kyuBackT = 0;
   function kyuSay(name, pose, ms) { clearTimeout(kyuBackT); kyuSet('p-kyu', name, pose); kyuBackT = setTimeout(function () { if (cur && !cur.done) kyuSet('p-kyu', 'focused'); }, ms || 1500); }
   // まばたき（3.8 秒ごと 0.14 秒。タイトルと 問題の キュッポ）
@@ -238,7 +242,7 @@
     $('p-name').textContent = (mode === 'daily' ? '今日の1問・' : mode === 'random' ? 'ランダム・' : '') + c.short + ' ' + p._no;
     $('p-diff').textContent = '★'.repeat(p.diff) + '☆'.repeat(3 - p.diff);
     $('p-title').textContent = p.title; $('p-q').textContent = v.q; $('p-fig').innerHTML = v.fig;
-    $('p-msg').textContent = ''; passArm(false); kyuSet('p-kyu', 'focused');
+    $('p-msg').textContent = ''; passArm(false); kyuSet('p-kyu', 'focused'); kyuPop();
     renderHints(); renderAnswer(); updateBar(); renderSim();
     show('scr-play'); $('p-body').scrollTop = 0;
     clearInterval(timer); timer = setInterval(tick, 500); tick();
