@@ -19,7 +19,9 @@ require(path.join(root, 'js/explain4.js'));
 require(path.join(root, 'js/explain5.js'));
 require(path.join(root, 'js/explain6.js'));
 require(path.join(root, 'js/explain7.js'));
+require(path.join(root, 'js/explain8.js'));
 require(path.join(root, 'js/explain-auto.js'));
+require(path.join(root, 'js/explain-caps.js'));
 const H = globalThis.HL, P = globalThis.HIRAMEKI.puzzles;
 const verbose = process.argv.includes('-v');
 const CATS = ['seq', 'matrix', 'logic', 'scale', 'move', 'lateral', 'math', 'fermi'];
@@ -156,7 +158,8 @@ for (const p of P) {
         }
       }
     }
-    if (m.caps != null && !(Array.isArray(m.caps) && m.caps.length === (m.steps || []).length && m.caps.every(c => typeof c === 'string' && c.length >= 2 && c.length <= 25))) bad.push('caps（字幕）は steps と 同じ 数・25字 まで');
+    if (m.caps != null && !(Array.isArray(m.caps) && m.caps.length === (m.steps || []).length && m.caps.every(c => c === null || (typeof c === 'string' && c.length >= 2 && c.length <= 25)))) bad.push('caps（字幕）は steps と 同じ 数・25字 まで（null は 自動）');
+    (m.steps || []).forEach((t, i) => { if (m.caps && m.caps[i]) return; const inf = {}, c = globalThis.HIRAMEKI.autoCap(t, inf); if (inf.cut) bad.push('字幕が「…」で 切れる（explain-caps.js に 書く）：手順 ' + i + '「' + c + '」'); else if (c.length > 33) bad.push('字幕が 長い：手順 ' + i); });
     Object.keys(m).forEach(k => { if (!['idea', 'steps', 'table', 'bars', 'note', 'viz', 'tableAt', 'caps'].includes(k)) bad.push('知らない 項目 ' + k); });
     if (/IQ/i.test(JSON.stringify(m))) bad.push('「IQ」という言葉は 使わない');
     bad.forEach(b => fail(X, id + '：' + b));

@@ -450,11 +450,14 @@
     if (m.idea) o += '<p class="more-idea">' + kyuImg('focused', 'kyu-think') + '<b>考え方の カギ</b>' + esc(m.idea) + '</p>';
     /* 画面（図＋字幕）→ 再生の バー → ⏸▶・◀・↺ → 手順の 文（全部 読める）→ つぎへ・ぜんぶ */
     var n = m.steps.length;
-    o += '<div class="more-screen' + (m.viz ? '' : ' stage') + '" tabindex="0" aria-label="図（タップで 一時停止／再生）">' + (m.viz ? '<div class="more-viz" aria-live="polite"></div>' : '<p class="more-stage-no"></p>') + '<p class="more-cap" aria-live="polite"></p></div>';
+    /* 図が ない 問題で 表が あれば、表を 画面の 中に 入れて 図に する（手順ごとに 行が 光る）。表も ない ときは 字幕だけの 舞台 */
+    var tblHTML = m.table ? '<div class="more-tw"><table class="more-table">' + m.table.map(function (row, i) { return '<tr>' + row.map(function (c, j) { return (i === 0 || j === 0 ? '<th>' : '<td>') + esc(c) + (i === 0 || j === 0 ? '</th>' : '</td>'); }).join('') + '</tr>'; }).join('') + '</table></div>' : '';
+    var tblIn = !m.viz && !!m.table;
+    o += '<div class="more-screen' + (m.viz ? '' : tblIn ? ' tablefig' : ' stage') + '" tabindex="0" aria-label="図（タップで 一時停止／再生）">' + (m.viz ? '<div class="more-viz" aria-live="polite"></div>' : tblIn ? tblHTML : '<p class="more-stage-no"></p>') + '<p class="more-cap" aria-live="polite"></p></div>';
     o += '<div class="more-seekw"><input type="range" class="more-seek" min="0" max="' + (n - 1) + '" step="1" value="0" aria-label="手順の 位置（左右で もどす・進める）"><div class="more-ticks" aria-hidden="true">' + m.steps.map(function (t, k) { return '<i style="left:' + (n > 1 ? k / (n - 1) * 100 : 0) + '%"></i>'; }).join('') + '</div><div class="more-prog" aria-hidden="true"><i></i></div></div>';
     o += '<div class="more-play-row"><button class="btn small more-prev" aria-label="1つ もどる">◀</button><button class="btn small more-play" aria-pressed="false">▶ 自動で 再生</button><button class="btn small more-restart" aria-label="はじめから">↺</button></div>';
     o += '<ol class="more-steps">' + m.steps.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ol><div class="more-nav"><button class="btn small more-next">▶ つぎへ</button><button class="btn small more-all">ぜんぶ 見る</button></div>';
-    if (m.table) o += '<div class="more-tw"><table class="more-table">' + m.table.map(function (row, i) { return '<tr>' + row.map(function (c, j) { return (i === 0 || j === 0 ? '<th>' : '<td>') + esc(c) + (i === 0 || j === 0 ? '</th>' : '</td>'); }).join('') + '</tr>'; }).join('') + '</table></div>';
+    if (m.table && m.viz) o += tblHTML;
     if (m.bars) o += '<div class="more-bars">' + m.bars.map(function (b) { return '<div class="more-bar"><span>' + esc(b[0]) + '</span><div>' + b[1].map(function (s) { return '<i class="' + (s[2] ? 'k' : '') + '" style="flex:' + s[1] + '">' + esc(s[0]) + '</i>'; }).join('') + '</div></div>'; }).join('') + '</div>';
     if (m.note) o += '<p class="more-note">' + esc(m.note) + '</p>';
     return o;
@@ -487,24 +490,7 @@
     [].forEach.call(body.querySelectorAll('.more-ticks i'), function (t, k) { t.classList.toggle('done', k <= i); });
   }
   /* 字幕：図の 中に 出す 短い 説明（25字 まで）。caps が あれば それ、なければ 手順の 文から「式・答えの ある 文」を えらんで 短く する */
-  function autoCap(t) {
-    t = String(t || '').replace(/\s+/g, ' ').trim();
-    var fit = function (x) { return x.length <= 25; };
-    var ss = t.replace(/。/g, '。\n').split('\n').map(function (x) { return x.replace(/。$/, '').trim(); }).filter(Boolean);
-    ss = ss.map(function (x) { var y = x.replace(/（[^（）]*）/g, '').replace(/\s+/g, ' ').trim(); return y.length >= 4 ? y : x; });
-    var key = function (x) { return /[＝=→]|[0-9０-９]/.test(x); };
-    var eq = ss.filter(function (x) { return /[＝=→]/.test(x) && fit(x); });
-    if (eq.length) return eq[eq.length - 1];
-    if (ss.length && fit(ss[0])) return ss[0];
-    var short = ss.filter(fit).filter(key); if (short.length) return short[short.length - 1];
-    /* 長い 文：「、」で 区切った 部分から、式・数の ある ものを */
-    var parts = []; ss.forEach(function (x) { x.split('、').forEach(function (c) { c = c.trim(); if (c) parts.push(c); }); });
-    var pe = parts.filter(function (c) { return fit(c) && c.length >= 6 && /[＝=→]/.test(c); }); if (pe.length) return pe[pe.length - 1];
-    pe = parts.filter(function (c) { return c.length <= 32 && c.length >= 6 && /[＝=→]/.test(c); }); if (pe.length) return pe[pe.length - 1];
-    var pd = parts.filter(function (c) { return fit(c) && c.length >= 8 && /[0-9０-９]/.test(c); }); if (pd.length) return pd[0];
-    var x = ss[0] || t, k = x.lastIndexOf('、', 23);
-    return (k >= 6 ? x.slice(0, k) : x.slice(0, 23)) + '…';
-  }
+  var autoCap = window.HIRAMEKI.autoCap; /* 字幕を 手順の 文から 作る（explain-auto.js。verify.js も 同じものを 使う） */
   function moreCap(m, i) { return (m.caps && m.caps[i]) || autoCap(m.steps[i]); }
   /* 自動で 再生：動画の ように、手順の 文と 図の こまを 1つずつ 自動で 進める。1手順は 文の 長さで 2.4〜7秒。最後で 止まる。
      ⏸／▶・◀ 1つ もどる・↺ はじめから。画面を はなれる・とじる・次の 問題 → 止まる。動きを減らす 設定では 出さない（全部の 手順を 動かさずに 出す） */
@@ -557,7 +543,7 @@
     scr.onclick = function () { if (moreStill()) return; SND.tap(); if (morePlaying) morePause(); else morePlay(); };
     scr.onkeydown = function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); scr.onclick(); } };
     var still = moreStill(), few = m.steps.length < 2; body.querySelector('.more-play-row').hidden = still || few; body.querySelector('.more-seekw').hidden = still || few;
-    if (still && !m.viz) scr.hidden = true;
+    if (still && !m.viz && !m.table) scr.hidden = true;
     if (!d._kw) { d._kw = 1; d.addEventListener('toggle', function () { if (!d.open && morePlaying) morePause(); }); }
     moreSet(m, still ? m.steps.length - 1 : 0); morePlayBtn();
   }

@@ -235,6 +235,7 @@ svg.tile { width: 100%; height: 100%; display: block; }
 .more-screen:focus-visible { outline: 3px solid #2F4A8A; outline-offset: 2px; }
 .more-screen .more-viz { margin-top: 0; border: 0; border-radius: 0; background: transparent; }
 .more-screen.stage { min-height: 96px; display: flex; flex-direction: column; justify-content: center; background: #F3F6FB; }
+.more-screen.tablefig { background: #fff; } .more-screen.tablefig .more-tw { margin: 0; padding: 8px; } .more-screen.tablefig .more-table tr.hl td, .more-screen.tablefig .more-table tr.hl th { background: #FFE58A; box-shadow: inset 0 0 0 1px #E0B400; }
 .more-stage-no { font-size: 12px; font-weight: 800; color: #2F4A8A; text-align: center; padding-top: 10px; }
 .more-cap { margin: 0; padding: 8px 12px 10px; background: #23262E; color: #fff; font-size: 16px; font-weight: 800; line-height: 1.45; text-align: center; min-height: 2.9em; display: flex; align-items: center; justify-content: center; overflow-wrap: anywhere; }
 .more-screen.stage .more-cap { background: transparent; color: #23262E; font-size: 19px; min-height: 3.4em; }
@@ -266,7 +267,7 @@ svg.tile { width: 100%; height: 100%; display: block; }
 .sc.box.q { background: #FFF6D6; color: #B88F0C; border-style: dashed; }
 .sc.box.ans { background: #FFB84D; }
 .sc.box.hl { box-shadow: 0 0 0 3px #FF8A00; background: #FFE58A; }
-.sc.box.ca { background: #FFD9A8; } .sc.box.cb { background: #CFE8FF; }
+.sc.box.dim { opacity: .35; } .sc.box.ca { background: #FFD9A8; } .sc.box.cb { background: #CFE8FF; }
 .sc.box.ans.ca, .sc.box.ans.cb { background: #FFB84D; }
 .sc.dif { background: #EEF4FB; border-radius: 999px; color: #2B5C9E; }
 .sc.dif.d2 { background: #F3EBFF; color: #6A3FB5; }

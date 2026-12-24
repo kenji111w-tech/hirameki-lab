@@ -2,6 +2,41 @@
  *  問題の 規則（rule / attrs / model）を そのまま 使うので、数・図は 問題と かならず 合う（作った 答え ≠ 問題の answer なら 例外 → verify.js で NG）。
  *  js/explain.js・explain2.js で 手で 書いた ものが ある 問題は、そちらを 使う（ここでは 上書きしない）。
  *  図：scene（数の 箱・差の 吹き出し）／ tiles（図形の ます。強調・下の 名前）／ bars（概算の「けた」） */
+/* ---------- 字幕（自動で 再生の 図の 中の 短い 説明）：caps が ない 手順は、文から 作る。app.js と verify.js が 使う ---------- */
+(function (g) {
+  'use strict';
+  var HI = g.HIRAMEKI;
+  HI.autoCap = function autoCap(t, info) {
+    t = String(t || '').replace(/\s+/g, ' ').trim();
+    var fit = function (x) { return x.length <= 25; }, mm;
+    /* 部品が 作る 決まった 文の 形 */
+    if (/^ます 全体を 見て/.test(t)) return '変わって いる ところを さがす';
+    if ((mm = t.match(/^差は (.+?) と どんどん 大きく なる/))) return '差が どんどん 大きく なる → 何倍？';
+    if ((mm = t.match(/^計算が((?:「[^」]+」)+)の 順に くり返されて いる/)) && fit(mm[1] + 'の くり返し')) return mm[1] + 'の くり返し';
+    if ((mm = t.match(/^(\d+)L の バケツから (\d+)L の バケツへ (\d+)L 移す.*?→ (.+?)。?$/))) { var am = (mm[4].match(/に (\d+)L/g) || []).map(function (q) { return q.replace(/\D/g, ''); }); return mm[1] + 'L → ' + mm[2] + 'L へ ' + mm[3] + 'L。いま ' + am.join('・'); }
+    if (/^組み立てた 箱を 上から 見た 形に/.test(t)) return '箱を 上から 見た 形に ならべる';
+    if (/^向かいあうのは「底と ふた」/.test(t)) return '向かいあう 3組を 同じ 色に';
+    if ((mm = t.match(/^(\S+)は (\S+)の かべなので、向かいあうのは (\S+)の かべの (\S+?)。?$/))) return mm[1] + '（' + mm[2] + '）の 向かいは ' + mm[4] + '（' + mm[3] + '）';
+    var ss = t.replace(/。/g, '。\n').split('\n').map(function (x) { return x.replace(/。$/, '').trim(); }).filter(Boolean);
+    ss = ss.map(function (x) { var y = x, z; do { z = y; y = y.replace(/（[^（）]*）/g, ''); } while (y !== z); y = y.replace(/\s+/g, ' ').trim(); return y.length >= 4 ? y : x; });
+    /* 「見出し：中身」の 形は、中身だけで 入るなら 中身 */
+    ss = ss.map(function (x) { if (fit(x)) return x; var ks = [x.indexOf('：'), x.lastIndexOf('：')]; for (var j = 0; j < 2; j++) { var k = ks[j]; if (k > 0) { var r = x.slice(k + 1).trim(); if (r.length >= 4 && fit(r)) return r; } } return x; });
+    var key = function (x) { return /[＝=→]|[0-9０-９]/.test(x); };
+    var eq = ss.filter(function (x) { return /[＝=→]/.test(x) && fit(x); });
+    if (eq.length) return eq[eq.length - 1];
+    if (ss.length && fit(ss[0])) return ss[0];
+    var short = ss.filter(fit).filter(key); if (short.length) return short[short.length - 1];
+    /* 長い 文：「、」で 区切った 部分から、式・数の ある ものを */
+    var parts = []; ss.forEach(function (x) { x.split('、').forEach(function (c) { c = c.trim(); if (c) parts.push(c); }); });
+    var pe = parts.filter(function (c) { return fit(c) && c.length >= 6 && /[＝=→]/.test(c); }); if (pe.length) return pe[pe.length - 1];
+    pe = parts.filter(function (c) { return c.length <= 32 && c.length >= 6 && /[＝=→]/.test(c); }); if (pe.length) return pe[pe.length - 1];
+    var pd = parts.filter(function (c) { return fit(c) && c.length >= 8 && /[0-9０-９]/.test(c); }); if (pd.length) return pd[0];
+    var x = ss[0] || t, k = x.lastIndexOf('、', 23);
+    if (info) info.cut = true; /* 切った（verify.js が 数える。caps を 書いて 0 に する） */
+    return (k >= 6 ? x.slice(0, k) : x.slice(0, 23)) + '…';
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
 (function (g) {
   'use strict';
   var H = g.HL, HI = g.HIRAMEKI, M = HI.more = HI.more || {};

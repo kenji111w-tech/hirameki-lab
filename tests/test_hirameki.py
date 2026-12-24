@@ -287,6 +287,12 @@ def main():
             ok(visible(pg, "#res-more") and not pg.evaluate("document.getElementById('res-more').open"), "正解の ときは「くわしく」は たたんで 出る")
             pg.click("#res-more summary"); ok(pg.evaluate("document.getElementById('res-more').open") and visible(pg, "#res-more .more-steps"), "「くわしく」を おすと ひらく")
             ok(pg.evaluate("Hirameki.puzzles.every(p=>Hirameki.more[p.id])"), "どの 問題にも「くわしく」が ある")
+            pg.evaluate("Hirameki.open('L21')"); pg.click("#btn-pass")
+            ok(visible(pg, "#res-more .more-screen.tablefig .more-table") and pg.locator("#res-more .more-table").count() == 1, "図の ない 問題：表を 画面の 中に 出す（下に 2つ 出さない）")
+            pg.evaluate("(()=>{const s=document.querySelector('#res-more .more-seek');s.value=1;s.dispatchEvent(new Event('input',{bubbles:true}))})()")
+            hl = pg.evaluate("[...document.querySelectorAll('#res-more .more-screen .more-table tr')].map((t,i)=>t.classList.contains('hl')?i:-1).filter(i=>i>=0)")
+            ok(hl == pg.evaluate("Hirameki.more.L21.tableAt[1]"), "図の 中の 表：手順ごとに 行が 光る", hl)
+            ok(pg.evaluate("Object.keys(Hirameki.more).every(id=>{const m=Hirameki.more[id];return m.steps.every((t,i)=>{const o={};const c=(m.caps&&m.caps[i])||HIRAMEKI.autoCap(t,o);return !o.cut&&c.length<=33})})"), "字幕：「…」で 切れる 手順は 0")
             # ---- 4c. ランダムの パス ----
             pg.evaluate("Hirameki.startRandom(3)"); rid = pg.evaluate("Hirameki.cur().p.id"); pg.click("#btn-pass")
             ok(visible(pg, "#scr-result") and pg.inner_text("#res-mark").strip() == "パス" and stored(pg)["passed"].get(rid) == 1 and visible(pg, "#btn-next"), "ランダム：パス → かいせつ・つぎの ランダムへ 行ける")
