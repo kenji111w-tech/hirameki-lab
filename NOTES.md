@@ -94,7 +94,7 @@ xor の問題は、1・2行目の どこかで 線が 重なるように（重�
     図形マトリクス（属性ごとに 行・列を 強調＋名前）・図形のならび・仲間はずれの図（4つが そろう 属性を さがす）・概算（model を 1つずつ かけ、けたの 帯）。新しい 規則（HL.seq の case）を 足したら `seqMore` にも 説明を 足す（ないと 例外）。
   - 読みこむ 順：`sims.js → explain.js → explain2.js → explain3〜7.js → explain-auto.js`（index.html・verify.js。新しい ファイルは 両方に 足す）。
   - explain3（数理・論理 ふつうの 残り）・explain4（数理 かんたん）・explain5（論理 かんたん。犯人さがしの `culprit`・正直者と うそつきの `knights` が 仮定の 表を 計算で 作る）・explain6（天びん・移動 かんたん。explain2 の 部品）・explain7（ひらめき かんたん）。どれも `need(id, 値)` で 答えと 照合。
-  - 「数の きまり」（table.js）は explain-auto.js が 規則から 自動（組ごとに 式・1組目だけ 合う かんたんな きまりの わなも 見せる。式は `HIRAMEKI.tableRule` で 照合）。新しい 規則を 使ったら explain-auto.js の `F` に 式を 足す（ないと 例外）。
+  - 「数の きまり」（table.js）は explain-auto.js が 規則から 自動（組ごとに 式・1組目だけ 合う かんたんな きまりの わなも 見せる・字幕 caps も 自動。式は `HIRAMEKI.tableRule` で 照合）。新しい 規則を 使ったら explain-auto.js の `F` に 式を 足す（ないと 例外）。
   - さいごの そなえ（explain-auto.js の 最後）：手で 書いた ものが ない 問題は、ex を 文ごとの 手順に して 仮の くわしく を 作る（`HIRAMEKI.moreBasic`。verify.js の「仮 n」）。いまは 0。問題を 足したら ここが ふえるので、手で 書く。
 - **くわしく：836 / 836 問（100%・仮 0）**（2026-12-24 夕）。
 - **自動で 再生**（app.js の morePlay など。どの 図の 種類でも 同じ 仕組み）：

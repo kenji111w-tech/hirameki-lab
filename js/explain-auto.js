@@ -406,8 +406,14 @@
       });
       return { label: labels[fi], items: it };
     });
+    var caps = ['1組目：' + rows[0][0] + '・' + rows[0][1] + ' → ' + f[1](rows[0][0], rows[0][1]) + '。きまりは？'];
+    if (trap) caps.push(NAME[trap[0]].replace(/（.*）/, '') + '？ → ' + (trap[1] + 1) + '組目で ×');
+    for (i = 0; i < n - 1; i++) caps.push(i === 0 ? 'きまり：' + p.rule : (i + 1) + '組目も 合う！');
+    caps.push('？ ＝ ' + ans);
+    var capOk = caps.length === steps.length && caps.every(function (c) { return c.length <= 25; });
     M[p.id] = { idea: '1組だけで 決めつけない。思いついた きまりを、全部の 組で ためしてから ？ に 使う。', steps: steps,
       viz: { type: 'scene', box: [W, n * (rh + 2) + 1], frames: frames } };
+    if (capOk) M[p.id].caps = caps;
     HI.moreRules[p.id] = p.rule;
   });
 })(typeof window !== 'undefined' ? window : globalThis);
